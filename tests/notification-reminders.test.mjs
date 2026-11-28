@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { loadTs } from './load-ts.mjs';
 
 const recurrence = loadTs('src/lib/calendar-recurrence.ts', {});
-const { dueFor, bangkokDate, runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': recurrence });
+const medicineSettings = loadTs('src/lib/medicine-settings.ts', {});
+const { dueFor, bangkokDate, runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': recurrence, './medicine-settings': medicineSettings });
 const medicine = { id: 'dose', kind: 'item', name: 'Vitamin', medicine: { reminders: [{ meal: 'morning', time: '08:00', message: '' }] } };
 
 test('medicine uses Thai scheduled time, never early, with a five-minute catch-up window', () => {

@@ -7,6 +7,7 @@ import PhotoCropField from "./PhotoCropField";
 import Icon from "./Icon";
 import ConfirmDialog from "./ConfirmDialog";
 import TripDateTabs from "./TripDateTabs";
+import MediaPreview from "./MediaPreview";
 
 type Language = "th" | "en";
 type SourceRecord = Omit<TravelRecord, "kind" | "calendar" | "travel"> & { kind: string; calendar?: CalendarInfo; travel?: TravelInfo; photos?: string[] };
@@ -156,6 +157,8 @@ export default function TravelPage({ entries, language, today, selection, onSele
   const dayStops = tripStops.filter((entry) => entry.date === date).sort((a, b) => a.calendar.time.localeCompare(b.calendar.time));
   const [editor, setEditor] = useState<{ kind: "trip" | "stop"; entry?: TravelRecord } | null>(null);
   const [removing, setRemoving] = useState<TravelRecord | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
   const navigate = (next: TravelSelection | null) => { setEditor(null); setRemoving(null); onSelect(next); };
   const addTrip = () => { navigate(null); setEditor({ kind: "trip" }); };
   const save = (entry: TravelRecord) => { onSave(entry); navigate(travelSelection(entry)); };
@@ -178,7 +181,7 @@ export default function TravelPage({ entries, language, today, selection, onSele
       </li>)}
     </ul> : !editor && <p className="feature-card">{ui("ยังไม่มีแผนเดินทาง", "No trips planned yet.")}</p> : <>
       <article className="feature-card travel-overview">
-        <TravelPhoto source={trip.photo} alt={ui("รูปปกการเดินทาง", "Trip cover")}/>
+        {trip.photo && <MediaPreview source={trip.photo} name={trip.name} language={language} className="travel-cover-preview"/>}
         <div><h2>{trip.name}</h2><p>{dateText(trip.date, language)}{tripInfo?.startTime && " " + tripInfo.startTime}
           {(end !== trip.date || tripInfo?.endTime) && <> – {end !== trip.date && dateText(end, language)}{tripInfo?.endTime && " " + tripInfo.endTime}</>}</p>
           {tripInfo?.details && <p className="travel-overview-details">{tripInfo.details}</p>}
@@ -201,10 +204,11 @@ export default function TravelPage({ entries, language, today, selection, onSele
           {dayStops.map((stop) => {
             if (stop.travel.kind !== "stop") return null;
             const location = externalWebUrl(stop.calendar.locationUrl ?? "");
+            const past = Date.parse(`${stop.date}T${stop.travel.endTime || stop.calendar.time}:00+07:00`) < now;
             return <li className={`feature-card travel-stop${selection?.stopId === stop.id ? " selected" : ""}`} key={stop.id}>
-              <div className="travel-time">{stop.calendar.time}{stop.travel.endTime ? ` – ${stop.travel.endTime}` : ""}</div>
+              <div className="travel-time"><span>{stop.calendar.time}{stop.travel.endTime ? ` – ${stop.travel.endTime}` : ""}</span>{past && <span className="travel-past">{ui("ผ่านแล้ว", "Passed")}</span>}</div>
               <div className="travel-stop-content">
-                <TravelPhoto source={stop.photo} alt={stop.name}/>
+                {stop.photo && <MediaPreview source={stop.photo} name={stop.name} language={language} className="travel-stop-preview"/>}
                 <h3>{stop.name}</h3>
                 {stop.travel.details && <p>{stop.travel.details}</p>}
                 {stop.travel.contact && <p><strong>{ui("ติดต่อ", "Contact")}</strong> {stop.travel.contact}</p>}

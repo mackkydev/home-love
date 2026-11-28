@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./refinements.css";
 import "./interactions.css";
+import "./requested-updates.css";
 import AccountAccessGate from "./AccountAccessGate";
 import AppStartupGate from "./AppStartupGate";
 import ToastProvider from "./ToastProvider";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "บ้านของเรา" },
   formatDetection: { telephone: false },
   manifest: "/manifest.webmanifest",
-  icons: { icon: [{ url: "/icon-192.png?v=20261126", sizes: "192x192", type: "image/png" }, { url: "/icon-512.png?v=20261126", sizes: "512x512", type: "image/png" }], apple: "/apple-icon.png?v=20261126" },
+  icons: { icon: [{ url: "/icon-192.png?v=20261129", sizes: "192x192", type: "image/png" }, { url: "/icon-512.png?v=20261129", sizes: "512x512", type: "image/png" }], apple: "/apple-icon.png?v=20261129" },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#3565f6" };

@@ -62,7 +62,7 @@ html .startup-progress i { animation: none; -webkit-animation: none; transform: 
 .travel-day-bar > .primary-button { flex: none; margin: 0; }
 .travel-date-tabs { display: flex; gap: 9px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 4px 1px 14px; margin: 12px 0 2px; scroll-snap-type: x proximity; }
 .travel-date-tabs::-webkit-scrollbar { display: none; }
-.travel-date-tabs > button { display: grid; gap: 5px; flex: none; min-width: 130px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--muted); text-align: start; scroll-snap-align: center; font: inherit; }
+.travel-date-tabs > button { display: flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); text-align: start; scroll-snap-align: center; font: inherit; white-space: nowrap; }
 .travel-date-tabs strong { color: var(--ink); font-size: 13px; white-space: nowrap; font-weight: 600; }
 .travel-date-tabs small { font-size: 11px; }
 .travel-date-tabs > button[aria-selected="true"] { background: var(--blue); border-color: var(--blue); color: #ffffffd9; box-shadow: 0 5px 12px color-mix(in srgb,var(--blue) 20%,transparent); }

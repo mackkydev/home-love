@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { dueFor, runConcurrent, type ReminderEntry } from "@/lib/notification-reminders";
 import { isInTrip, type CalendarInfo } from "@/lib/travel";
+import { readMedicineSettings, type MedicineSettings } from "@/lib/medicine-settings";
 
 export async function POST(request: Request) {
   const cronSecret = process.env.NOTIFICATION_CRON_SECRET;
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
   for (const subscription of subscriptions ?? []) { const list = subscriptionsByUser.get(subscription.user_id) ?? []; list.push(subscription); subscriptionsByUser.set(subscription.user_id, list); }
   const now = new Date();
   const preferencesByUser = new Map<string, Record<string, boolean>>();
+  const medicineSettingsByUser = new Map<string, MedicineSettings>();
   const tripDates = new Map<string, CalendarInfo>();
   for (const row of entries ?? []) {
     const entry = row.data as ReminderEntry;
@@ -37,15 +39,16 @@ export async function POST(request: Request) {
   for (const row of entries ?? []) {
     const entry = row.data as ReminderEntry;
     if (entry.travel?.kind === "stop" && !isInTrip(entry.calendar?.start ?? "", tripDates.get(`${row.household_id}/${entry.travel.tripId}`))) continue;
-    for (const reminder of dueFor(entry, now)) {
-      for (const userId of usersByHouse.get(row.household_id) ?? []) {
+    for (const userId of usersByHouse.get(row.household_id) ?? []) {
         if (unavailableUsers.has(userId)) continue;
         if (!preferencesByUser.has(userId)) {
           const { data: user, error } = await db.auth.admin.getUserById(userId);
           if (error || !user?.user) { unavailableUsers.add(userId); failed += 1; continue; }
           preferencesByUser.set(userId, (user?.user?.user_metadata?.notification_preferences ?? {}) as Record<string, boolean>);
+          medicineSettingsByUser.set(userId, readMedicineSettings(user.user.user_metadata?.medicine_notification_settings));
         }
         if (entry.category && preferencesByUser.get(userId)?.[entry.category] === false) continue;
+        for (const reminder of dueFor(entry, now, medicineSettingsByUser.get(userId))) {
         if (reminder.key.includes(":medicine:") && entry.medicine?.recipientIds && !entry.medicine.recipientIds.includes(userId)) continue;
         if (entry.kind === "calendar" && entry.calendar?.recipientIds && !entry.calendar.recipientIds.includes(userId)) continue;
         for (const subscription of subscriptionsByUser.get(userId) ?? []) {

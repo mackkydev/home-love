@@ -6,6 +6,7 @@ import PinSettings from "./PinSettings";
 import { useToast } from "./ToastProvider";
 import { compressPhoto } from "@/lib/image-upload";
 import HouseholdUsage from "./HouseholdUsage";
+import { medicineMeals, type MedicineSettings } from "@/lib/medicine-settings";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -18,7 +19,7 @@ async function prepareProfilePhoto(file: File): Promise<Blob> {
   return (await fetch(await compressPhoto(file, 1024 * 1024, { maxWidth: 512, aspect: 1 }))).blob();
 }
 
-export default function SettingsPage({ houses, activeId, defaultHouseholdId, inviteCode, busy, error, language, userId, userEmail, isAdmin, profilePhotoUrl, userDisplayName, onDisplayNameChange, displaySettings, phoneNotifications, notificationPreferences, onNotificationPreferenceChange, onPhotoChanged, onMediaPickerStart, onMediaPickerEnd, onOpenAdmin, onOpenHistory, onSwitch, onMakeDefault, onRename, onInvite, onJoin, onSignOut }: {
+export default function SettingsPage({ houses, activeId, defaultHouseholdId, inviteCode, busy, error, language, userId, userEmail, isAdmin, profilePhotoUrl, userDisplayName, onDisplayNameChange, displaySettings, phoneNotifications, notificationPreferences, medicineSettings, onMedicineSettingsChange, onNotificationPreferenceChange, onPhotoChanged, onMediaPickerStart, onMediaPickerEnd, onOpenAdmin, onOpenHistory, onSwitch, onMakeDefault, onRename, onInvite, onJoin, onSignOut }: {
   houses: Household[];
   activeId: string;
   defaultHouseholdId: string;
@@ -35,6 +36,8 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
   displaySettings: ReactNode;
   phoneNotifications: ReactNode;
   notificationPreferences: Record<string, boolean>;
+  medicineSettings: MedicineSettings;
+  onMedicineSettingsChange: (settings: MedicineSettings) => Promise<boolean>;
   onNotificationPreferenceChange: (name: string, enabled: boolean) => void;
   onPhotoChanged: (url: string) => void;
   onMediaPickerStart: () => void;
@@ -48,6 +51,10 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
   onJoin: (code: string) => void;
   onSignOut: () => void;
 }) {
+  const [medicineDraft, setMedicineDraft] = useState(medicineSettings);
+  const [medicineBusy, setMedicineBusy] = useState(false);
+  const [previousMedicineSettings, setPreviousMedicineSettings] = useState(medicineSettings);
+  if (previousMedicineSettings !== medicineSettings) { setPreviousMedicineSettings(medicineSettings); setMedicineDraft(medicineSettings); }
   const en = language === "en";
   const notify = useToast();
   const [section, setSection] = useState<Section>("menu");
@@ -163,6 +170,7 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
     </div>}
     {section === "notifications" && <div className="settings-sections">{phoneNotifications}
       <section className="settings-card"><h2>{en ? "Record notifications" : "การแจ้งเตือนตามหมวดหมู่"}</h2><p>{en ? "Choose which household records can notify you. Calendar reminders have their own settings." : "เลือกหมวดที่ให้แจ้งเตือนจากยา ของใช้ และรายการที่ต้องซื้อ การแจ้งเตือนปฏิทินตั้งค่าแยกในแต่ละนัดหมาย"}</p>{["ยาและสุขภาพ", "ของใช้ในบ้าน", "รายการที่ต้องซื้อ", "บริการ", "เอกสาร", "การเงิน"].map((name) => <div className="settings-toggle-row" key={name}><span>{en ? ({ "ยาและสุขภาพ": "Health and medicine", "ของใช้ในบ้าน": "Household items", "รายการที่ต้องซื้อ": "Shopping list", "บริการ": "Services", "เอกสาร": "Documents", "การเงิน": "Finance" } as Record<string, string>)[name] : name}</span><button type="button" className={`settings-switch ${notificationPreferences[name] !== false ? "on" : ""}`} role="switch" aria-checked={notificationPreferences[name] !== false} aria-label={name} onClick={() => onNotificationPreferenceChange(name, notificationPreferences[name] === false)}><i/></button></div>)}</section>
+      {notificationPreferences["ยาและสุขภาพ"] !== false && <section className="settings-card medicine-default-settings"><h2>{en ? "Medicine reminder defaults" : "ค่าเริ่มต้นแจ้งเตือนยา"}</h2><p>{en ? "Used when a medicine has no custom reminder time or advance warning." : "ใช้เมื่อยาไม่ได้กำหนดเวลาแจ้งเตือนหรือจำนวนวันเตือนหมดไว้ โดยเลือกมื้อกินยาในรายละเอียดของยา"}</p><form onSubmit={async (event) => { event.preventDefault(); setMedicineBusy(true); try { if (await onMedicineSettingsChange(medicineDraft)) notify(en ? "Settings saved" : "บันทึกการตั้งค่าแล้ว", "success"); } finally { setMedicineBusy(false); } }}><div className="medicine-default-times">{medicineMeals.map((meal, index) => <label className="form-label" key={meal}>{en ? ["Morning", "Midday", "Evening", "Bedtime"][index] : meal}<input type="time" required value={medicineDraft.times[meal]} onChange={(event) => setMedicineDraft({ ...medicineDraft, times: { ...medicineDraft.times, [meal]: event.target.value } })}/></label>)}</div><label className="form-label">{en ? "Default days before running out" : "แจ้งเตือนยาหมดล่วงหน้า (วัน)"}<input type="number" min="0" max="365" required value={medicineDraft.alertDays} onChange={(event) => setMedicineDraft({ ...medicineDraft, alertDays: Number(event.target.value) })}/></label><button className="primary-button" type="submit" disabled={medicineBusy}>{en ? "Save" : "บันทึก"}</button></form></section>}
     </div>}
     {section === "home" && <div className="settings-sections">{activeId && <HouseholdUsage key={activeId} id={activeId}/>}
 

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTs } from './load-ts.mjs';
 
-const { runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': {} });
+const medicineSettings = loadTs('src/lib/medicine-settings.ts', {});
+const { runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': {}, './medicine-settings': medicineSettings });
 function setup({ claimError, sendError, disabledCategory = false } = {}) {
   const calls = [], claims = new Set();
   const entry = { id: 'dose', category: 'ยาและสุขภาพ', kind: 'item', medicine: { recipientIds: ['chosen'] } };
@@ -29,6 +30,7 @@ function setup({ claimError, sendError, disabledCategory = false } = {}) {
     'web-push': { default: { setVapidDetails: () => {}, sendNotification: async (subscription, payload, options) => { calls.push(['send', subscription.endpoint, JSON.parse(payload), options]); if (sendError) throw { statusCode: sendError }; } } },
     '@/lib/notification-reminders': { dueFor: () => [{ key: 'dose:medicine:morning:2026-11-27', title: 'Dose', body: 'Reminder', url: '/?item=dose' }], runConcurrent },
     '@/lib/travel': { isInTrip: () => true },
+    '@/lib/medicine-settings': medicineSettings,
   }, { process: { env: { NOTIFICATION_CRON_SECRET: 'test-secret', NEXT_PUBLIC_SUPABASE_URL: 'https://test.invalid', SUPABASE_SECRET_KEY: 'test-only', NEXT_PUBLIC_VAPID_PUBLIC_KEY: 'public', VAPID_PRIVATE_KEY: 'test-private' } } });
   return { route, calls };
 }

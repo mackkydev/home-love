@@ -1,7 +1,8 @@
 import { calendarOccurrenceDates } from "./calendar-recurrence";
 import type { CalendarInfo, TravelInfo } from "./travel";
+import { withMedicineDefaults, type MedicineSettings } from "./medicine-settings";
 
-export type ReminderEntry = { id: string; name: string; category?: string; kind: string; medicine?: { reminders?: { meal: string; time: string; message: string }[]; recipientIds?: string[] }; stock?: { quantity: number; dailyUse: number; alertDays: number; unit: string; updatedAt?: string; autoDeduct?: boolean }; shopping?: { dueDate: string; completedAt?: string }; calendar?: CalendarInfo; travel?: TravelInfo };
+export type ReminderEntry = { id: string; name: string; category?: string; kind: string; medicine?: { meals?: string[]; disabledMeals?: string[]; reminders?: { meal: string; time: string; message: string }[]; recipientIds?: string[] }; stock?: { quantity: number; dailyUse: number; alertDays?: number; unit: string; updatedAt?: string; autoDeduct?: boolean }; shopping?: { dueDate: string; completedAt?: string }; calendar?: CalendarInfo; travel?: TravelInfo };
 export type DueReminder = { key: string; title: string; body: string; url: string };
 
 // Match the scheduler's Thai wall-clock times on every device and server timezone.
@@ -9,7 +10,8 @@ export function bangkokDate(timestamp: number): string {
   return new Date(timestamp + 7 * 60 * 60_000).toISOString().slice(0, 10);
 }
 
-export function dueFor(entry: ReminderEntry, now: Date): DueReminder[] {
+export function dueFor(entry: ReminderEntry, now: Date, settings?: MedicineSettings): DueReminder[] {
+  if (settings) entry = withMedicineDefaults(entry, settings);
   const nowMs = now.getTime();
   const windowStart = nowMs - 5 * 60_000;
   const due: DueReminder[] = [];
@@ -26,7 +28,7 @@ export function dueFor(entry: ReminderEntry, now: Date): DueReminder[] {
     if (entry.stock && entry.stock.dailyUse > 0) {
       const elapsed = entry.stock.autoDeduct === false || !entry.stock.updatedAt ? 0 : Math.max(0, Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${entry.stock.updatedAt}T00:00:00Z`)) / 86400000));
       const remaining = Math.max(0, entry.stock.quantity - entry.stock.dailyUse * elapsed);
-      if (Math.ceil(remaining / entry.stock.dailyUse) <= entry.stock.alertDays) add(`${entry.id}:stock:${today}`, today, "09:00", 0, `ใกล้หมด: ${entry.name}`, `เหลือประมาณ ${remaining} ${entry.stock.unit}`);
+      if (Math.ceil(remaining / entry.stock.dailyUse) <= (entry.stock.alertDays ?? 3)) add(`${entry.id}:stock:${today}`, today, "09:00", 0, `ใกล้หมด: ${entry.name}`, `เหลือประมาณ ${remaining} ${entry.stock.unit}`);
     }
   }
   if (entry.kind === "shopping" && entry.shopping && !entry.shopping.completedAt && entry.shopping.dueDate <= today) add(`${entry.id}:shopping:${today}`, today, "09:00", 0, `ต้องซื้อ: ${entry.name}`, `ถึงวันซื้อ ${entry.name} แล้ว`);

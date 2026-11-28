@@ -74,6 +74,10 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [available, setAvailable] = useState(true);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetPassphrase, setResetPassphrase] = useState("");
+  const [resetConfirmation, setResetConfirmation] = useState("");
+  const [resetError, setResetError] = useState("");
   const revision = useRef(0);
   const clipboardState = useSyncExternalStore(subscribeClipboard, clipboardSnapshot, serverClipboardSnapshot);
   const [copyBusy, setCopyBusy] = useState(false);
@@ -98,6 +102,10 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
     setRemoveId(null);
     setBusy(false);
     setError("");
+    setResetOpen(false);
+    setResetPassphrase("");
+    setResetConfirmation("");
+    setResetError("");
   }, []);
 
   useEffect(() => {
@@ -247,6 +255,24 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
     const record = { ...draft, id: draft.id || crypto.randomUUID(), name: draft.name.trim(), username: draft.username.trim(), link: draft.link.trim() };
     void update(draft.id ? session.records.map((item) => item.id === record.id ? record : item) : [record, ...session.records]);
   };
+  const resetVault = async () => {
+    if (busy || !available) return;
+    if (passphraseLength(resetPassphrase) < minimumPassphraseLength || resetPassphrase !== resetConfirmation) {
+      setResetError(ui("ใช้รหัสใหม่อย่างน้อย 16 ตัวอักษร และยืนยันให้ตรงกัน", "Use at least 16 characters and confirm the same password."));
+      return;
+    }
+    const current = ++revision.current;
+    setBusy(true); setResetError("");
+    try {
+      const opened = { ...await createVault(resetPassphrase), records: [] as VaultRecord[] };
+      if (!await persist(await sealVault([], opened), current) || revision.current !== current) return;
+      setSession(opened); setBackup(""); setPassphrase(""); setConfirmation("");
+      setResetOpen(false); setResetPassphrase(""); setResetConfirmation(""); setError("");
+      notify(ui("สร้างคลังใหม่แล้ว", "New vault created"), "success");
+    } catch {
+      if (revision.current === current) setResetError(ui("สร้างคลังใหม่ไม่สำเร็จ คลังเดิมยังอยู่", "Could not create a new vault. Your old vault is unchanged."));
+    } finally { if (revision.current === current) setBusy(false); }
+  };
   const creating = !saved && !backup;
   const title = ui("คลังรหัสผ่าน", "Password vault");
 
@@ -276,6 +302,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
         <button type="submit" className="primary-button" disabled={busy}><Icon name="lock" size={16}/>{busy ? ui("กำลังดำเนินการ…", "Working…") : backup && saved ? ui("ปลดล็อกและแทนที่คลัง", "Unlock and replace vault") : creating ? ui("สร้างคลังรหัสผ่าน", "Create vault") : ui("ปลดล็อก", "Unlock")}</button>
       </form>
       <div className="feature-actions vault-file-actions">
+        {saved && <button type="button" className="secondary-button" disabled={busy} onClick={() => { setResetPassphrase(""); setResetConfirmation(""); setResetError(""); setResetOpen(true); }}><Icon name="lock" size={16}/>{ui("ลืมรหัสผ่าน", "Forgot password")}</button>}
         {saved && <button type="button" className="secondary-button" onClick={download}><Icon name="download" size={16}/>{ui("ดาวน์โหลดไฟล์สำรอง", "Download backup")}</button>}
         {backup ? <button type="button" className="secondary-button" disabled={busy} onClick={() => { setBackup(""); setPassphrase(""); setError(""); }}><Icon name="close" size={16}/>{ui("ยกเลิกการกู้คืน", "Cancel restore")}</button>
           : <label className="secondary-button feature-file-button"><Icon name="file" size={16}/>{ui("เลือกไฟล์สำรอง", "Choose backup file")}<input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => void loadBackup(event)}/></label>}
@@ -319,5 +346,12 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
         })}
       </ul>
     </>}
+    {resetOpen && <ConfirmDialog title={ui("ลืมรหัสผ่าน / สร้างคลังใหม่", "Forgot password / Create a new vault")} confirmLabel={ui("ยืนยันสร้างคลังใหม่", "Confirm new vault")} cancelLabel={ui("ยกเลิก", "Cancel")} busy={busy} onCancel={() => { if (!busy) { setResetOpen(false); setResetPassphrase(""); setResetConfirmation(""); setResetError(""); } }} onConfirm={() => void resetVault()}>
+      <p>{ui("หากลืมรหัสหลัก จะไม่สามารถกู้ข้อมูลในคลังเดิมได้ การยืนยันจะสร้างคลังว่างและแทนที่ข้อมูลรหัสผ่านเดิมบนอุปกรณ์นี้ โดยรายการอื่นในบ้านยังอยู่", "A forgotten master password cannot recover the old vault. Confirming creates an empty vault and replaces the passwords stored on this device. Other household records are kept.")}</p>
+      <button type="button" className="secondary-button" disabled={busy} onClick={download}><Icon name="download" size={16}/>{ui("สำรองคลังเดิมก่อน", "Back up the old vault first")}</button>
+      <PasswordField label={ui("รหัสหลักใหม่", "New master password")} value={resetPassphrase} onChange={setResetPassphrase} autoComplete="new-password" maxLength={1024} showCount language={language}/>
+      <PasswordField label={ui("ยืนยันรหัสหลักใหม่", "Confirm new master password")} value={resetConfirmation} onChange={setResetConfirmation} autoComplete="new-password" maxLength={1024} showCount language={language}/>
+      {resetError && <p className="feature-error" role="alert">{resetError}</p>}
+    </ConfirmDialog>}
   </section>;
 }
