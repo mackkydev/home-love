@@ -31,6 +31,7 @@ function setup({ claimError, sendError, disabledCategory = false } = {}) {
     '@/lib/notification-reminders': { dueFor: () => [{ key: 'dose:medicine:morning:2026-11-27', title: 'Dose', body: 'Reminder', url: '/?item=dose' }], runConcurrent },
     '@/lib/travel': { isInTrip: () => true },
     '@/lib/medicine-settings': medicineSettings,
+    '@/lib/member-push': { dispatchMemberPush: async () => ({ sent: 0, failed: 0, configured: true }) },
   }, { process: { env: { NOTIFICATION_CRON_SECRET: 'test-secret', NEXT_PUBLIC_SUPABASE_URL: 'https://test.invalid', SUPABASE_SECRET_KEY: 'test-only', NEXT_PUBLIC_VAPID_PUBLIC_KEY: 'public', VAPID_PRIVATE_KEY: 'test-private' } } });
   return { route, calls };
 }
@@ -72,3 +73,4 @@ test('expired endpoints are removed and failed claims are released', async () =>
   assert.ok(calls.some(row => row[0] === 'delete' && row[1] === 'push_deliveries'));
   assert.ok(calls.some(row => row[0] === 'delete' && row[1] === 'push_subscriptions' && row[3] === 'chosen-device'));
 });
+

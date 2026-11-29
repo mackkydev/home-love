@@ -1,6 +1,9 @@
 "use client";
 import ErrorFeedback from "./ErrorFeedback";
 import Icon from "./Icon";
+import AdminBulkActions from "./AdminBulkActions";
+import ContactPanel from "./ContactPanel";
+import { cloud } from "@/lib/cloud";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSignupMethods, getSignupOpen, setSignupMethods, setSignupOpen, type SignupMethods } from "@/lib/cloud";
@@ -129,7 +132,9 @@ function HouseEditor({ house, busy, onSave, onMember, onCleanup }: {
 
 export default function AdminPanel({ language, onClose }: { language: "th" | "en"; onClose: () => void }) {
  const notify = useToast();
- const [tab,setTab]=useState<"users"|"houses"|"signup"|"audit">("users");
+ const [adminId, setAdminId] = useState("");
+ useEffect(() => { let active = true; void cloud?.auth.getUser().then(({data}) => { if(active) setAdminId(data.user?.id ?? ""); }); return () => { active = false; }; }, []);
+ const [tab,setTab]=useState<"users"|"houses"|"signup"|"audit"|"bulk"|"messages"|"contact">("users");
  const [search,setSearch]=useState(""); const [query,setQuery]=useState(""); const [page,setPage]=useState(0);
  const [users,setUsers]=useState<AdminUser[]>([]); const [houses,setHouses]=useState<AdminHouse[]>([]); const [audit,setAudit]=useState<Audit[]>([]);
  const [total,setTotal]=useState(0); const [selectedUser,setSelectedUser]=useState<AdminUser|null>(null);
@@ -159,11 +164,11 @@ export default function AdminPanel({ language, onClose }: { language: "th" | "en
  return <div className="modal-backdrop admin-console-backdrop">
   <section className={`admin-console ${editing ? "is-editing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="admin-console-title">
    <header className="admin-console-header"><button type="button" className="settings-back" onClick={onClose} aria-label={language === "en" ? "Back to settings" : "กลับหน้าตั้งค่า"}><Icon name="back" size={18}/></button><div><small>{language === "en" ? "Our Home · Administration" : "บ้านของเรา · จัดการระบบ"}</small><h2 id="admin-console-title">{language === "en" ? "Members and households" : "จัดการสมาชิกและบ้าน"}</h2></div></header>
-   <nav className="admin-console-tabs" aria-label="เมนูผู้ดูแล">{([["users","ผู้ใช้"],["houses","บ้านและโควตา"],["signup","การสมัครสมาชิก"],["audit","ประวัติแอดมิน"]] as const).map(([id,label])=><button type="button" key={id} className={tab===id?"selected":""} aria-pressed={tab===id} onClick={()=>switchTab(id)}>{label}</button>)}</nav>
+   <nav className="admin-console-tabs" aria-label="เมนูผู้ดูแล">{([["users","ผู้ใช้"],["houses","บ้านและโควตา"],["signup","การสมัครสมาชิก"],["bulk","จัดการหลายรายการ"],["messages","ส่งแจ้งเตือน"],["contact","ข้อความติดต่อ"],["audit","ประวัติแอดมิน"]] as const).map(([id,label])=><button type="button" key={id} className={tab===id?"selected":""} aria-pressed={tab===id} onClick={()=>switchTab(id)}>{label}</button>)}</nav>
    <div className="admin-console-body" ref={bodyRef}>
     {editing && <button type="button" className="admin-detail-back secondary-button" onClick={()=>{setSelectedUser(null);setSelectedHouse(null);showDetail();}}><Icon name="back" size={17}/>{language === "en" ? "Back to list" : "กลับไปรายชื่อ"}</button>}
     {error&&<ErrorFeedback message={error}/>}
-    {tab==="signup"?<SignupSettings language={language}/>:tab==="audit"?<section>{loading?<p role="status">กำลังโหลด…</p>:audit.length?audit.map(row=><article key={row.id} className="admin-audit-row"><strong>{row.action}</strong><span>{row.actor_email} · {new Date(row.created_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"})}</span><small>{JSON.stringify(row.details)}</small></article>):<p>ยังไม่มีประวัติ</p>}</section>:<>
+    {tab==="bulk"?<AdminBulkActions language={language}/>:tab==="messages"?<AdminBulkActions language={language} announce/>:tab==="contact"?<ContactPanel language={language} userId={adminId} admin/>:tab==="signup"?<SignupSettings language={language}/>:tab==="audit"?<section>{loading?<p role="status">กำลังโหลด…</p>:audit.length?audit.map(row=><article key={row.id} className="admin-audit-row"><strong>{row.action}</strong><span>{row.actor_email} · {new Date(row.created_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"})}</span><small>{JSON.stringify(row.details)}</small></article>):<p>ยังไม่มีประวัติ</p>}</section>:<>
      {filterUser&&<div className="admin-filter-note"><span>บ้านของ {filterUser.email}</span><button type="button" className="text-button" onClick={()=>{setFilterUser(null);setPage(0);setSelectedHouse(null);}}>ดูทุกบ้าน</button></div>}
      <form className="admin-search" onSubmit={e=>{e.preventDefault();setLoading(true);setPage(0);setQuery(search.trim());reload();}}><input aria-label="ค้นหา" placeholder={tab==="users"?"ค้นหาชื่อหรืออีเมล":"ค้นหาชื่อบ้าน"} value={search} onChange={e=>setSearch(e.target.value)}/><button type="submit" className="secondary-button" disabled={busy}>ค้นหา</button></form>
      {filterUser&&<form className="admin-search" onSubmit={e=>{e.preventDefault();void mutate(async()=>{await adminRpc("admin_create_household",{owner_user:filterUser.id,house_name:newHouse});setNewHouse("");});}}><input aria-label="ชื่อบ้านใหม่" placeholder="สร้างบ้านให้ผู้ใช้นี้" maxLength={60} required value={newHouse} onChange={e=>setNewHouse(e.target.value)}/><button type="submit" className="secondary-button" disabled={busy}>สร้างบ้าน</button></form>}
@@ -183,3 +188,4 @@ export default function AdminPanel({ language, onClose }: { language: "th" | "en
   </section>
  </div>;
 }
+

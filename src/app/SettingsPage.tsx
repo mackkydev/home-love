@@ -20,7 +20,7 @@ async function prepareProfilePhoto(file: File): Promise<Blob> {
   return (await fetch(await compressPhoto(file, 1024 * 1024, { maxWidth: 512, aspect: 1 }))).blob();
 }
 
-export default function SettingsPage({ houses, activeId, defaultHouseholdId, inviteCode, busy, error, language, userId, userEmail, isAdmin, profilePhotoUrl, userDisplayName, onDisplayNameChange, displaySettings, phoneNotifications, notificationPreferences, medicineSettings, onMedicineSettingsChange, onNotificationPreferenceChange, onPhotoChanged, onMediaPickerStart, onMediaPickerEnd, onOpenAdmin, onOpenHistory, onSwitch, onMakeDefault, onRename, onInvite, onJoin, onSignOut }: {
+export default function SettingsPage({ houses, activeId, defaultHouseholdId, inviteCode, busy, error, language, userId, userEmail, isAdmin, profilePhotoUrl, userDisplayName, onDisplayNameChange, displaySettings, phoneNotifications, notificationPreferences, medicineSettings, onMedicineSettingsChange, onNotificationPreferenceChange, onPhotoChanged, onMediaPickerStart, onMediaPickerEnd, onOpenContact, onOpenAdmin, onOpenHistory, onSwitch, onMakeDefault, onRename, onInvite, onJoin, onSignOut }: {
   houses: Household[];
   activeId: string;
   defaultHouseholdId: string;
@@ -43,6 +43,7 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
   onPhotoChanged: (url: string) => void;
   onMediaPickerStart: () => void;
   onMediaPickerEnd: () => void;
+  onOpenContact: () => void;
   onOpenAdmin: () => void;
   onOpenHistory: () => void;
   onSwitch: (id: string) => void;
@@ -157,6 +158,7 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
       {userId && <button type="button" onClick={() => setSection("pin")}><span className="settings-menu-icon"><Icon name="lock" size={22}/></span><span><strong>{en ? "App PIN" : "PIN เข้าแอป"}</strong><small>{en ? "Ask for six digits when opening" : "ถามรหัส 6 หลักเมื่อเปิดแอป"}</small></span><Icon name="chevron" size={18}/></button>}
       <button type="button" onClick={() => setSection("display")}><span className="settings-menu-icon"><Icon name="display" size={22}/></span><span><strong>{en ? "Display" : "การแสดงผล"}</strong><small>{en ? "Theme, colors, backup" : "ธีม สี และสำรองข้อมูล"}</small></span><Icon name="chevron" size={18}/></button>
       <button type="button" onClick={() => setSection("notifications")}><span className="settings-menu-icon"><Icon name="bell" size={22}/></span><span><strong>{en ? "Notifications" : "การแจ้งเตือน"}</strong><small>{en ? "Phone permission and reminders" : "ยินยอมให้มือถือแจ้งเตือนและเลือกหมวด"}</small></span><Icon name="chevron" size={18}/></button>
+      {userId && <button type="button" onClick={onOpenContact}><span className="settings-menu-icon"><Icon name="bell" size={22}/></span><span><strong>{en ? "Contact" : "ติดต่อ"}</strong><small>{en ? "Send a message to the administrator" : "ส่งข้อความถึงผู้ดูแลระบบ"}</small></span><Icon name="chevron" size={18}/></button>}
       <button type="button" onClick={onOpenHistory}><span className="settings-menu-icon"><Icon name="clock" size={22}/></span><span><strong>{en ? "History" : "ประวัติ"}</strong><small>{en ? "Browse all records" : "ดูรายการย้อนหลังทั้งหมด"}</small></span><Icon name="chevron" size={18}/></button>
       {isAdmin && <button type="button" onClick={onOpenAdmin}><span className="settings-menu-icon"><Icon name="settings" size={22}/></span><span><strong>{en ? "App administration" : "จัดการระบบ"}</strong><small>{en ? "Users, homes and usage limits" : "ผู้ใช้ บ้าน และโควตาการใช้งาน"}</small></span><Icon name="chevron" size={18}/></button>}
       {isAdmin && <button type="button" onClick={() => setSection("usage")}><span className="settings-menu-icon"><Icon name="chart" size={22}/></span><span><strong>{en ? "System usage" : "การใช้งานระบบ"}</strong><small>{en ? "Supabase and Vercel" : "Supabase และ Vercel"}</small></span><Icon name="chevron" size={18}/></button>}
@@ -203,3 +205,4 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
     {pendingMemberAction && typeof document !== "undefined" && createPortal(<ConfirmationPopup labelledBy="member-action-title" onCancel={() => { if (!peopleBusy) setPendingMemberAction(null); }}><section className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="member-action-title"><h2 id="member-action-title">{pendingMemberAction.role === "remove" ? (en ? "Remove this member?" : "นำสมาชิกออกจากบ้าน?") : (en ? "Change member role?" : "เปลี่ยนบทบาทสมาชิก?")}</h2><p><strong>{pendingMemberAction.person.display_name || pendingMemberAction.person.email}</strong> · {pendingMemberAction.role === "remove" ? (en ? "They will no longer see this home's data." : "สมาชิกจะเข้าถึงข้อมูลบ้านนี้ไม่ได้อีก") : pendingMemberAction.role === "admin" ? (en ? "Grant home administration access" : "ให้สิทธิ์ผู้ดูแลบ้าน") : (en ? "Set as a regular member" : "เปลี่ยนเป็นสมาชิกทั่วไป")}</p><div className="confirm-actions"><button type="button" className="secondary-button" onClick={() => setPendingMemberAction(null)}>{en ? "Cancel" : "ยกเลิก"}</button><button type="button" className={pendingMemberAction.role === "remove" ? "danger-button" : "primary-button"} disabled={peopleBusy} onClick={() => void confirmMemberAction()}>{en ? "Confirm" : "ยืนยัน"}</button></div></section></ConfirmationPopup>, document.body)}
   </div>;
 }
+
