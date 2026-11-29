@@ -25,7 +25,7 @@ before(async () => {
     await db.exec((await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')).replace('create extension if not exists pgcrypto;',''));
   }
   await db.exec('grant all on all tables in schema public to authenticated,service_role');
-  await db.exec(await readFile(new URL('../supabase/migrations/20261129083417_member_messaging_and_bulk_settings.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261129085616_member_messaging_and_bulk_settings.sql',import.meta.url),'utf8'));
   await db.query('insert into auth.users(id,email) values($1,$2),($3,$4),($5,$6)',[admin,'admin@test.invalid',member,'member@test.invalid',other,'other@test.invalid']);
   await db.query('insert into public.app_admins(user_id) values($1)',[admin]);
   await actor(member); house=await value('select public.ensure_personal_household()');

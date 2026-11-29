@@ -4,7 +4,7 @@ The existing Web Push subscription, service worker, VAPID keys and 30-second sch
 
 ## Deployment order
 
-1. Review and apply `supabase/migrations/20261129083417_member_messaging_and_bulk_settings.sql`.
+1. Review and apply `supabase/migrations/20261129085616_member_messaging_and_bulk_settings.sql`.
 2. Deploy the application code. Keep the existing Supabase, VAPID and scheduler environment variables.
 3. Verify the scheduled endpoint returns HTTP 200 and the new tables have RLS enabled. Do not send a real broadcast as a deployment test without choosing its recipients and content.
 
