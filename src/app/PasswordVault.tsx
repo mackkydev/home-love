@@ -9,6 +9,7 @@ import { useToast } from "./ToastProvider";
 import ConfirmDialog from "./ConfirmDialog";
 import { passwordClipboard, type ClipboardState } from "@/lib/password-clipboard";
 import PhotoCropField from "./PhotoCropField";
+import { clipboardFeedback } from "@/lib/clipboard-feedback";
 
 type Session = Awaited<ReturnType<typeof unlockVault>>;
 const emptyRecord = { id: "", name: "", username: "", password: "", link: "" };
@@ -82,6 +83,14 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
   const revision = useRef(0);
   const clipboardState = useSyncExternalStore(subscribeClipboard, clipboardSnapshot, serverClipboardSnapshot);
   const [copyBusy, setCopyBusy] = useState(false);
+  useEffect(() => {
+    const feedback = clipboardFeedback(clipboardState, language);
+    if (!feedback) return;
+    notify(feedback.message, feedback.kind, feedback.canClear ? { action: {
+      label: language === "en" ? "Clear clipboard" : "ล้างคลิปบอร์ด",
+      onClick: () => passwordClipboard().clear(),
+    } } : undefined);
+  }, [clipboardState, language, notify]);
   useEffect(() => {
     if (!revealed) return;
     const timer = setTimeout(() => setRevealed(null), 60_000);
@@ -188,6 +197,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
       if ((backup || !saved) && !await persist(file || await sealVault(opened.records, opened), current)) return;
       if (revision.current !== current || document.hidden) return;
       setSession(opened);
+      notify(backup ? ui("นำเข้าคลังรหัสผ่านสำเร็จ", "Vault restored successfully") : !saved ? ui("สร้างคลังรหัสผ่านสำเร็จ", "Vault created successfully") : ui("ปลดล็อกคลังรหัสผ่านแล้ว", "Vault unlocked"), "success");
       setBackup("");
     } catch {
       if (revision.current === current) setError(ui("บันทึกคลังเข้ารหัสในเบราว์เซอร์ไม่สำเร็จ", "Could not save the encrypted vault in this browser."));
@@ -247,6 +257,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
     link.href = url;
     link.download = "home-love.vault.json";
     link.click();
+    notify(ui("เริ่มดาวน์โหลดไฟล์สำรองคลังแล้ว", "Vault backup download started"), "success");
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
@@ -280,17 +291,9 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
   return <section className="feature-page vault-page">
     <header className="feature-heading">
       <div><h1>{title}</h1><p>{ui("เข้ารหัสและเก็บในเบราว์เซอร์นี้ · สำรองเป็นไฟล์เข้ารหัสได้", "Encrypted in this browser · Export an encrypted backup")}</p></div>
-      {session && <button type="button" className="secondary-button" onClick={lock}><Icon name="lock" size={16}/>{ui("ล็อกคลัง", "Lock vault")}</button>}
+      <div className="feature-actions">{(clipboardState.status === "copied" || clipboardState.status === "blocked") && <button type="button" className="secondary-button" onClick={() => void passwordClipboard().clear()}><Icon name="trash" size={16}/>{ui("ล้างคลิปบอร์ด", "Clear clipboard")}</button>}{session && <button type="button" className="secondary-button" onClick={lock}><Icon name="lock" size={16}/>{ui("ล็อกคลัง", "Lock vault")}</button>}</div>
     </header>
     {error && <ErrorFeedback message={error}/>}
-    {clipboardState.status !== "idle" && <div className="vault-clipboard-status" role="status">
-      <span>{clipboardState.status === "copied" ? ui("คัดลอกแล้ว · จะพยายามล้างคลิปบอร์ดใน 1 นาที", "Copied · will attempt to clear the clipboard in 1 minute")
-        : clipboardState.status === "cleared" ? ui("ล้างคลิปบอร์ดแล้ว", "Clipboard cleared")
-        : clipboardState.status === "changed" ? ui("คลิปบอร์ดเปลี่ยนเป็นข้อมูลอื่นแล้ว", "Clipboard contains something else now")
-        : clipboardState.status === "error" ? ui("คัดลอกไม่สำเร็จ กรุณาอนุญาตคลิปบอร์ดหรือเปิดผ่าน HTTPS", "Copy failed. Allow clipboard access and use HTTPS.")
-        : ui("ครบ 1 นาทีแล้ว แต่เบราว์เซอร์ไม่อนุญาตให้ล้างอัตโนมัติ กรุณากดล้างคลิปบอร์ด", "One minute elapsed, but automatic clearing was blocked. Clear the clipboard manually.")}</span>
-      {(clipboardState.status === "copied" || clipboardState.status === "blocked") && <button type="button" className="secondary-button" onClick={() => void passwordClipboard().clear()}><Icon name="trash" size={16}/>{ui("ล้างคลิปบอร์ด", "Clear clipboard")}</button>}
-    </div>}
     {saved === undefined ? <p role="status">{ui("กำลังเปิดคลัง…", "Loading vault…")}</p> : !available ? <ErrorFeedback message={ui("ต้องเปิดผ่าน HTTPS และอนุญาตให้เบราว์เซอร์จัดเก็บข้อมูล", "Use HTTPS and allow browser storage to open the vault.")}/> : !session ? <section className="feature-card vault-lock-card">
       <h2>{backup ? ui("กู้คืนจากไฟล์เข้ารหัส", "Restore an encrypted file") : creating ? ui("ตั้งรหัสหลัก", "Set a master passphrase") : ui("ปลดล็อกคลัง", "Unlock the vault")}</h2>
       <p>{creating ? ui("ตั้งข้อความสำหรับเข้าดูรหัสในคลังอย่างน้อย 16 ตัวอักษร ใช้ภาษาไทย ภาษาอังกฤษ ตัวเลข และเว้นวรรคได้ ถ้าลืมรหัสหลักจะเปิดไฟล์สำรองไม่ได้", "Set a master password of at least 16 characters to open your vault. You can use Thai or English letters, numbers, and spaces. You need it to open your backup.") : ui("คลังจะล็อกเมื่อสลับออกจากแอปหรือไม่มีการใช้งาน 2 นาที", "The vault locks when you leave the app or after two minutes of inactivity.")}</p>

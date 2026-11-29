@@ -33,7 +33,6 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
   const [hint, setHint] = useState<PhoneHint>("");
   const [pushReady, setPushReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const pending = useRef(false);
   const generation = useRef({ value: 0 });
 
@@ -67,13 +66,13 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
     const nextHint = capability();
     setHint(nextHint);
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-    const fail = (text: string) => { setMessage(""); notify(text, "error"); };
+    const fail = (text: string) => { notify(text, "error"); };
     if (nextHint === "ios-install") { fail(en ? "On iPhone, add this app to the Home Screen in Safari, open its icon, then enable notifications." : "บน iPhone ให้เปิดผ่าน Safari เลือกแชร์ > เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอนแอปก่อนกดยินยอม"); return; }
     if (nextHint) { fail(en ? "This device does not support Web Push. Please update your browser or iOS." : "อุปกรณ์นี้ยังไม่รองรับเว็บพุช กรุณาอัปเดตเบราว์เซอร์หรือ iOS"); return; }
     if (!cloud || !userId) { fail(en ? "Sign in before enabling notifications." : "กรุณาเข้าสู่ระบบก่อนเปิดการแจ้งเตือน"); return; }
     if (!publicKey) { fail(en ? "Push server is not configured yet." : "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าการส่งแจ้งเตือน"); return; }
     if (Notification.permission === "denied") { setPermission("denied"); fail(en ? "Allow notifications in your browser's site settings or your phone's Settings > Notifications, then return here." : "กรุณาเปิดสิทธิ์ในการตั้งค่าเว็บไซต์ หรือ การตั้งค่ามือถือ > การแจ้งเตือน > แอปนี้ แล้วกลับมาที่หน้านี้"); return; }
-    pending.current = true; const request = ++generation.current.value; setBusy(true); setMessage("");
+    pending.current = true; const request = ++generation.current.value; setBusy(true);
     try {
       // Keep the permission request directly in the tap handler for iOS.
       const allowed = await Notification.requestPermission();
@@ -91,10 +90,10 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
       if (request !== generation.current.value) return;
       setPushReady(true);
       const text = en ? "Phone notifications enabled" : "เปิดแจ้งเตือนบนมือถือและบันทึกอุปกรณ์แล้ว";
-      setMessage(text); notify(text);
+      notify(text, "success");
     } catch { if (request === generation.current.value) { setPushReady(false); fail(en ? "Could not save this device. Check your connection and try again." : "บันทึกอุปกรณ์แจ้งเตือนไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่"); } }
     finally { pending.current = false; setBusy(false); }
   };
-  const clearDeviceState = () => { ++generation.current.value; setPushReady(false); setMessage(""); };
-  return { permission, hint, pushReady, busy, message, enablePush, clearDeviceState };
+  const clearDeviceState = () => { ++generation.current.value; setPushReady(false); };
+  return { permission, hint, pushReady, busy, enablePush, clearDeviceState };
 }

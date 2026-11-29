@@ -31,7 +31,6 @@ export default function CloudAuth({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const notify = useToast();
   const [signupOpen, setSignupOpenState] = useState<boolean | null>(null);
   const [signupMethods, setSignupMethodsState] = useState<SignupMethods>("both");
@@ -51,7 +50,6 @@ export default function CloudAuth({
     setMode(next);
     setPassword("");
     setConfirmPassword("");
-    setMessage("");
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -64,13 +62,13 @@ export default function CloudAuth({
       return;
     }
     setBusy(true);
-    setMessage("");
     try {
       if (recoveryMode) {
         const { error: authError } = await cloud.auth.updateUser({ password });
         if (authError) throw authError;
         setPassword("");
         setConfirmPassword("");
+        notify(en ? "Password changed successfully" : "เปลี่ยนรหัสผ่านสำเร็จ", "success");
         onRecoveryComplete();
       } else if (mode === "login") {
         const { error: authError } = await cloud.auth.signInWithPassword({ email: email.trim(), password });
@@ -83,15 +81,15 @@ export default function CloudAuth({
           options: { emailRedirectTo: window.location.origin },
         });
         if (authError) throw authError;
-        if (!data.session) setMessage(en ? "Check your email to confirm your account, then sign in." : "ตรวจอีเมลเพื่อยืนยันบัญชี แล้วกลับมาเข้าสู่ระบบ");
+        notify(!data.session ? (en ? "Check your email to confirm your account, then sign in." : "ส่งอีเมลยืนยันบัญชีแล้ว กรุณาตรวจอีเมลก่อนเข้าสู่ระบบ") : (en ? "Account created successfully" : "สร้างบัญชีสำเร็จ"), "success");
       } else if (mode === "magic") {
         const { error: authError } = await cloud.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: signupOpen === true && signupMethods !== "password", emailRedirectTo: window.location.origin } });
         if (authError) throw authError;
-        setMessage(en ? "Check your email for a sign-in link." : "ตรวจอีเมลเพื่อเปิดลิงก์เข้าสู่ระบบ");
+        notify(en ? "Sign-in link sent. Check your email." : "ส่งลิงก์เข้าสู่ระบบทางอีเมลแล้ว กรุณาตรวจอีเมล", "success");
       } else {
         const { error: authError } = await cloud.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
         if (authError) throw authError;
-        setMessage(en ? "If this email has an account, a password reset link has been sent." : "หากอีเมลนี้มีบัญชี ระบบจะส่งลิงก์ตั้งรหัสผ่านให้");
+        notify(en ? "If this email has an account, a password reset link has been sent." : "หากอีเมลนี้มีบัญชี ระบบส่งลิงก์ตั้งรหัสผ่านให้แล้ว กรุณาตรวจอีเมล", "success");
       }
     } catch (cause) {
       notify(cause, "error");
@@ -105,7 +103,7 @@ export default function CloudAuth({
     <span className="brand-mark" aria-hidden="true"><Icon name="home" size={21}/></span>
     <h1>{en ? "Our Home" : "บ้านของเรา"}</h1>
     <p>{en ? "Keep your household records together, privately." : "บันทึกเรื่องในบ้านร่วมกันอย่างเป็นส่วนตัว"}</p>
-    {checking && !recoveryMode ? <><p>{cloudError ? (en ? "Could not load your household." : "โหลดข้อมูลของบ้านไม่สำเร็จ") : (en ? "Connecting to your household..." : "กำลังเชื่อมต่อข้อมูลของบ้าน...")}</p>{cloudError && <ErrorFeedback message={cloudError}/>}{cloudError && <div className="cloud-auth-retry"><button type="button" className="primary-button" onClick={onRetry}>{en ? "Try again" : "ลองอีกครั้ง"}</button><button type="button" className="secondary-button" onClick={() => void cloud?.auth.signOut()}>{en ? "Sign out" : "ออกจากระบบ"}</button></div>}</> : <>
+    {checking && !recoveryMode ? <>{!cloudError && <p>{en ? "Connecting to your household..." : "กำลังเชื่อมต่อข้อมูลของบ้าน..."}</p>}{cloudError && <ErrorFeedback message={cloudError}/>}{cloudError && <div className="cloud-auth-retry"><button type="button" className="primary-button" onClick={onRetry}>{en ? "Try again" : "ลองอีกครั้ง"}</button><button type="button" className="secondary-button" onClick={() => void cloud?.auth.signOut()}>{en ? "Sign out" : "ออกจากระบบ"}</button></div>}</> : <>
       <h2>{recoveryMode ? (en ? "Set a new password" : "ตั้งรหัสผ่านใหม่") : mode === "signup" ? (en ? "Register with password" : "สมัครด้วยรหัสผ่าน") : mode === "magic" ? signupOpen ? (en ? "Continue with email link" : "เข้าใช้ด้วยลิงก์อีเมล") : (en ? "Sign in with email link" : "เข้าสู่ระบบด้วยลิงก์อีเมล") : mode === "forgot" ? (en ? "Reset your password" : "ตั้งรหัสผ่านใหม่") : (en ? "Sign in" : "เข้าสู่ระบบ")}</h2>
       <form noValidate onSubmit={submit}>
         {!recoveryMode && <label className="form-label">{en ? "Email" : "อีเมล"}<input type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)}/></label>}
@@ -113,7 +111,6 @@ export default function CloudAuth({
         {(recoveryMode || mode === "signup") && <label className="form-label">{en ? "Confirm password" : "ยืนยันรหัสผ่าน"}<PasswordInput language={language} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}/></label>}
         <button className="primary-button" type="submit" disabled={busy}>{busy ? (en ? "Please wait..." : "กรุณารอสักครู่...") : recoveryMode ? (en ? "Save new password" : "บันทึกรหัสผ่านใหม่") : mode === "signup" ? (en ? "Create account" : "สร้างบัญชี") : mode === "magic" ? (en ? "Send email link" : "ส่งลิงก์ทางอีเมล") : mode === "forgot" ? (en ? "Send reset link" : "ส่งลิงก์ตั้งรหัสผ่าน") : (en ? "Sign in" : "เข้าสู่ระบบ")}</button>
       </form>
-      {message && <p className="cloud-auth-success" role="status">{message}</p>}
       {!checking && cloudError && <ErrorFeedback message={cloudError}/>}
       {!recoveryMode && <div className="cloud-auth-links">
         {mode !== "login" && <button type="button" onClick={() => changeMode("login")}>{en ? "Back to sign in" : "กลับไปเข้าสู่ระบบ"}</button>}

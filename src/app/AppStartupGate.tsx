@@ -6,7 +6,7 @@ import StartupSplash from "./StartupSplash";
 import { useAppUpdates } from "./useAppUpdates";
 import { useMobileViewport } from "./useMobileViewport";
 
-type StartupContext = { setPending: (id: string, pending: boolean) => void; setLanguage: (language: "th" | "en") => void; updateReady: boolean; openUpdate: () => void };
+type StartupContext = { setPending: (id: string, pending: boolean) => void; setLanguage: (language: "th" | "en") => void; updateReady: boolean; showingSplash: boolean; openUpdate: () => void };
 const Context = createContext<StartupContext | null>(null);
 export { STARTUP_DURATION_MS };
 
@@ -58,7 +58,7 @@ export default function AppStartupGate({ children }: { children: React.ReactNode
     return () => clearTimeout(timer);
   }, [visible, entered]);
   const openUpdate = useCallback(() => setShowUpdate(true), []);
-  const context = useMemo(() => ({ setPending, setLanguage, updateReady: updates.ready, openUpdate }), [setPending, updates.ready, openUpdate]);
+  const context = useMemo(() => ({ setPending, setLanguage, updateReady: updates.ready, showingSplash: visible, openUpdate }), [setPending, updates.ready, visible, openUpdate]);
   const closeUpdate = () => { setDeferred(true); setShowUpdate(false); };
   return <Context.Provider value={context}>
     <div className="app-runtime" aria-hidden={visible || undefined} inert={visible || undefined}>{children}</div>

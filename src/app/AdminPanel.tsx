@@ -134,7 +134,7 @@ export default function AdminPanel({ language, onClose }: { language: "th" | "en
  const [users,setUsers]=useState<AdminUser[]>([]); const [houses,setHouses]=useState<AdminHouse[]>([]); const [audit,setAudit]=useState<Audit[]>([]);
  const [total,setTotal]=useState(0); const [selectedUser,setSelectedUser]=useState<AdminUser|null>(null);
  const [selectedHouse,setSelectedHouse]=useState<AdminHouse|null>(null); const [filterUser,setFilterUser]=useState<AdminUser|null>(null);
- const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [notice,setNotice]=useState("");
+ const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
  const [revision,setRevision]=useState(0); const [newHouse,setNewHouse]=useState("");
  const bodyRef=useRef<HTMLDivElement>(null);
  const editing = tab === "users" ? selectedUser !== null : tab === "houses" && selectedHouse !== null;
@@ -151,26 +151,26 @@ export default function AdminPanel({ language, onClose }: { language: "th" | "en
   };void load();return()=>{active=false;};
  },[tab,query,page,filterUser?.id,revision]);
  const mutate=async(task:()=>Promise<unknown>)=>{
-  setBusy(true);setError("");setNotice("");
-  try{await task();setNotice("บันทึกเรียบร้อย");notify(language === "en" ? "Changes saved" : "บันทึกเรียบร้อย", "success");reload();}catch(e){setError(usageError(e));}finally{setBusy(false);}
+  setBusy(true);setError("");
+  try{await task();notify(language === "en" ? "Changes saved" : "บันทึกเรียบร้อย", "success");reload();}catch(e){setError(usageError(e));}finally{setBusy(false);}
  };
- const switchTab=(next:typeof tab)=>{setTab(next);setSearch("");setQuery("");setPage(0);setFilterUser(null);setSelectedUser(null);setSelectedHouse(null);setError("");setNotice("");setLoading(next!=="signup");};
+ const switchTab=(next:typeof tab)=>{setTab(next);setSearch("");setQuery("");setPage(0);setFilterUser(null);setSelectedUser(null);setSelectedHouse(null);setError("");setLoading(next!=="signup");};
  const userHomes=()=>{setFilterUser(selectedUser);setTab("houses");setQuery("");setSearch("");setPage(0);setSelectedHouse(null);setLoading(true);};
  return <div className="modal-backdrop admin-console-backdrop">
   <section className={`admin-console ${editing ? "is-editing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="admin-console-title">
    <header className="admin-console-header"><button type="button" className="settings-back" onClick={onClose} aria-label={language === "en" ? "Back to settings" : "กลับหน้าตั้งค่า"}><Icon name="back" size={18}/></button><div><small>{language === "en" ? "Our Home · Administration" : "บ้านของเรา · จัดการระบบ"}</small><h2 id="admin-console-title">{language === "en" ? "Members and households" : "จัดการสมาชิกและบ้าน"}</h2></div></header>
    <nav className="admin-console-tabs" aria-label="เมนูผู้ดูแล">{([["users","ผู้ใช้"],["houses","บ้านและโควตา"],["signup","การสมัครสมาชิก"],["audit","ประวัติแอดมิน"]] as const).map(([id,label])=><button type="button" key={id} className={tab===id?"selected":""} aria-pressed={tab===id} onClick={()=>switchTab(id)}>{label}</button>)}</nav>
    <div className="admin-console-body" ref={bodyRef}>
-    {editing && <button type="button" className="admin-detail-back secondary-button" onClick={()=>{setSelectedUser(null);setSelectedHouse(null);setNotice("");showDetail();}}><Icon name="back" size={17}/>{language === "en" ? "Back to list" : "กลับไปรายชื่อ"}</button>}
-    {error&&<ErrorFeedback message={error}/>}{notice&&<p className="admin-success" role="status">{notice}</p>}
+    {editing && <button type="button" className="admin-detail-back secondary-button" onClick={()=>{setSelectedUser(null);setSelectedHouse(null);showDetail();}}><Icon name="back" size={17}/>{language === "en" ? "Back to list" : "กลับไปรายชื่อ"}</button>}
+    {error&&<ErrorFeedback message={error}/>}
     {tab==="signup"?<SignupSettings language={language}/>:tab==="audit"?<section>{loading?<p role="status">กำลังโหลด…</p>:audit.length?audit.map(row=><article key={row.id} className="admin-audit-row"><strong>{row.action}</strong><span>{row.actor_email} · {new Date(row.created_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"})}</span><small>{JSON.stringify(row.details)}</small></article>):<p>ยังไม่มีประวัติ</p>}</section>:<>
      {filterUser&&<div className="admin-filter-note"><span>บ้านของ {filterUser.email}</span><button type="button" className="text-button" onClick={()=>{setFilterUser(null);setPage(0);setSelectedHouse(null);}}>ดูทุกบ้าน</button></div>}
      <form className="admin-search" onSubmit={e=>{e.preventDefault();setLoading(true);setPage(0);setQuery(search.trim());reload();}}><input aria-label="ค้นหา" placeholder={tab==="users"?"ค้นหาชื่อหรืออีเมล":"ค้นหาชื่อบ้าน"} value={search} onChange={e=>setSearch(e.target.value)}/><button type="submit" className="secondary-button" disabled={busy}>ค้นหา</button></form>
      {filterUser&&<form className="admin-search" onSubmit={e=>{e.preventDefault();void mutate(async()=>{await adminRpc("admin_create_household",{owner_user:filterUser.id,house_name:newHouse});setNewHouse("");});}}><input aria-label="ชื่อบ้านใหม่" placeholder="สร้างบ้านให้ผู้ใช้นี้" maxLength={60} required value={newHouse} onChange={e=>setNewHouse(e.target.value)}/><button type="submit" className="secondary-button" disabled={busy}>สร้างบ้าน</button></form>}
      <div className="admin-console-grid"><section>
       <p className="admin-help">{loading?"กำลังโหลด…":total+" "+(tab==="users"?"ผู้ใช้":"บ้าน")}</p>
-      {tab==="users"?users.map(u=><button type="button" key={u.id} className={"admin-list-row "+(selectedUser?.id===u.id?"selected":"")} disabled={busy} onClick={()=>{setSelectedUser(u);setNotice("");showDetail();}}><span><strong>{u.display_name||u.email}</strong><small>{u.email}</small><small>{u.household_count} บ้าน {u.is_admin&&" · Admin"}</small></span><span className={"admin-status "+(u.enabled?"is-open":"is-closed")}>{u.enabled?"ใช้งาน":"ปิดอยู่"}</span></button>)
-       :houses.map(h=><button type="button" key={h.household_id} className={"admin-list-row "+(selectedHouse?.household_id===h.household_id?"selected":"")} disabled={busy} onClick={()=>{setSelectedHouse(h);setNotice("");showDetail();}}><span><strong>{h.name}</strong><small>{h.plan_key} · {mb(h.storage_bytes)} / {mb(h.max_storage_bytes)} MB</small><small>{h.entry_count}/{h.max_entries} รายการ · {h.member_count} สมาชิก</small></span><span className={"admin-status "+(h.writable?"is-open":"is-closed")}>{!h.enabled?"ปิดอยู่":h.writable?"ใช้งาน":"อ่านเท่านั้น"}</span></button>)}
+      {tab==="users"?users.map(u=><button type="button" key={u.id} className={"admin-list-row "+(selectedUser?.id===u.id?"selected":"")} disabled={busy} onClick={()=>{setSelectedUser(u);showDetail();}}><span><strong>{u.display_name||u.email}</strong><small>{u.email}</small><small>{u.household_count} บ้าน {u.is_admin&&" · Admin"}</small></span><span className={"admin-status "+(u.enabled?"is-open":"is-closed")}>{u.enabled?"ใช้งาน":"ปิดอยู่"}</span></button>)
+       :houses.map(h=><button type="button" key={h.household_id} className={"admin-list-row "+(selectedHouse?.household_id===h.household_id?"selected":"")} disabled={busy} onClick={()=>{setSelectedHouse(h);showDetail();}}><span><strong>{h.name}</strong><small>{h.plan_key} · {mb(h.storage_bytes)} / {mb(h.max_storage_bytes)} MB</small><small>{h.entry_count}/{h.max_entries} รายการ · {h.member_count} สมาชิก</small></span><span className={"admin-status "+(h.writable?"is-open":"is-closed")}>{!h.enabled?"ปิดอยู่":h.writable?"ใช้งาน":"อ่านเท่านั้น"}</span></button>)}
       {!loading&&total===0&&<p>ไม่พบข้อมูล</p>}
       <div className="admin-pagination"><button type="button" className="secondary-button" disabled={page===0||loading||busy} onClick={()=>{setLoading(true);setPage(p=>p-1);}}>ก่อนหน้า</button><span>{page+1} / {Math.max(1,Math.ceil(total/25))}</span><button type="button" className="secondary-button" disabled={(page+1)*25>=total||loading||busy} onClick={()=>{setLoading(true);setPage(p=>p+1);}}>ถัดไป</button></div>
      </section>

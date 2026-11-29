@@ -56,3 +56,4 @@
   .confirmation-popup:has(.alerts-popover) { width: 100%; max-width: 100%; border-radius: 20px; }
 }
 [data-theme="dark"] .mobile-nav,[data-theme="dark"] .mobile-nav::before { background: #182033; }
+.app-toast > .app-toast-action { width: auto; height: auto; min-height: 30px; padding: 5px 9px; flex: none; border-radius: 9px; background: color-mix(in srgb,var(--blue) 10%,var(--surface)); color: var(--blue); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; }

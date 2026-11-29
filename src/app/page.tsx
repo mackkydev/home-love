@@ -353,7 +353,6 @@ export default function Home() {
   const setNotice = useToast();
   const [form, setForm] = useState({ name: "", category: "ของใช้ในบ้าน", transaction: "expense" as "income" | "expense", price: "", purchaseQuantity: "1", purchaseUnit: "ชิ้น", stockAddedQuantity: "", total: "", unit: "ครั้ง", note: "", store: "", forPerson: "", paidDate: "", startDate: "", medMeals: [] as string[], medFoodTiming: "", medFrequencyHours: "", medDose: "", medDoseUnit: "เม็ด", medDetails: "", medPurpose: "", packageBaseUnit: "เม็ด", packageInnerUnit: "แผง", packageUnitsPerInner: "10", packageOuterUnit: "กล่อง", packageInnersPerOuter: "6", medReminders: [] as NonNullable<MedicineInstructions["reminders"]>, useReminders: false, photos: [] as string[], attachments: [] as Attachment[], trackStock: false, stockQuantity: "", stockDailyUse: "", stockUnit: "เม็ด", stockAutoDeduct: false, alertDays: "3", serviceAutoDeduct: false, serviceAutoAmount: "1", serviceAutoEveryDays: "1" });
   const [purchaseEditTarget, setPurchaseEditTarget] = useState<{ entryId: string; purchaseId: string } | null>(null);
-  const [purchaseStoreError, setPurchaseStoreError] = useState(false);
   const [shoppingDialog, setShoppingDialog] = useState<"add" | "edit" | null>(null);
   const [shoppingTargetId, setShoppingTargetId] = useState("");
   const [shoppingForm, setShoppingForm] = useState({ name: "", linkedEntryId: "", targetCategory: "ของใช้ในบ้าน", dueDate: "", quantity: "1", unit: "ชิ้น", store: "", price: "", date: "", note: "", stockAddedQuantity: "" });
@@ -382,6 +381,7 @@ export default function Home() {
   const [showInstallGuide, setShowInstallGuide] = useState(false);
   const startup = useAppStartup();
   const appUpdateReady = startup?.updateReady ?? false;
+  const updateToastShown = useRef(false);
   useStartupLoading(!ready, language);
 
   useEffect(() => {
@@ -439,7 +439,7 @@ export default function Home() {
     const orientation = screen.orientation as ScreenOrientation & { lock?: (value: string) => Promise<void> };
     if (installed && typeof orientation?.lock === "function") void orientation.lock("portrait-primary").catch(() => undefined);
   }, []);
-  useEffect(() => { if (!ready || cloudEnabled) return; try { localStorage.setItem("baanjai-entries-v1", JSON.stringify(entries)); } catch { setNotice("พื้นที่บันทึกรูปเต็ม กรุณาสำรองข้อมูลหรือลบรูปเก่าก่อน"); } }, [entries, ready, setNotice]);
+  useEffect(() => { if (!ready || cloudEnabled) return; try { localStorage.setItem("baanjai-entries-v1", JSON.stringify(entries)); } catch { setNotice(ui("พื้นที่บันทึกรูปเต็ม กรุณาสำรองข้อมูลหรือลบรูปเก่าก่อน","Photo storage is full. Back up your data or remove old photos."), "error"); } }, [entries, ready, setNotice]);
   useEffect(() => { if (ready && !cloudEnabled) localStorage.setItem("baanjai-categories-v1", JSON.stringify(extraCategories)); }, [extraCategories, ready]);
   const loadHouseholdData = useCallback(async (requestedId?: string, userId = loadedUser.current) => {
     if (!userId) return;
@@ -499,7 +499,7 @@ export default function Home() {
       setEntries(opened.snapshot.entries.sort((a, b) => b.date.localeCompare(a.date)));
       setExtraCategories(opened.snapshot.categories);
       setCloudError("");
-      if (showConfirmation) setNotice(language === "en" ? "Data is up to date" : "อัปเดตข้อมูลล่าสุดแล้ว");
+      if (showConfirmation) setNotice(language === "en" ? "Data is up to date" : "อัปเดตข้อมูลล่าสุดแล้ว", "success");
     } catch (cause) {
       setCloudError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -739,13 +739,13 @@ export default function Home() {
     const amount = Math.min(stockRemaining(entry.stock), entry.stock.dailyUse);
     const event = { at: today(), amount, actor: "คุณ" };
     setEntries((prev) => prev.map((item) => item.id === entry.id && item.stock ? { ...item, stock: { ...item.stock, quantity: Math.max(0, stockRemaining(item.stock) - amount), updatedAt: today(), events: [event, ...(item.stock.events ?? [])] } } : item));
-    setNotice(`หัก ${amount} ${entry.stock.unit} จาก ${entry.name} แล้ว`);
+    setNotice(ui(`หัก ${amount} ${entry.stock.unit} จาก ${entry.name} แล้ว`, `Deducted ${amount} ${entry.stock.unit} from ${entry.name}`), "success");
   };
   const consumed = (entry: Entry) => {
     if (entry.serviceAuto || serviceRemaining(entry) <= 0) return;
     const event = { at: today(), actor: "คุณ", action: `ใช้บริการ 1 ${entry.unit ?? "ครั้ง"}` };
     setEntries((prev) => prev.map((item) => item.id === entry.id && !item.serviceAuto && serviceRemaining(item) > 0 ? { ...item, remaining: Math.max(0, serviceRemaining(item) - 1), events: [event, ...(item.events ?? [])] } : item));
-    setNotice(`บันทึกการใช้ ${entry.name} แล้ว`);
+    setNotice(ui(`บันทึกการใช้ ${entry.name} แล้ว`, `Usage recorded for ${entry.name}`), "success");
   };
   const openModal = (kind: "item" | "service" | "note") => {
     setEditingEntry(null);
@@ -774,13 +774,13 @@ export default function Home() {
     const { entryId, purchaseId } = purchaseEditTarget;
     const current = entries.find((entry) => entry.id === entryId);
     if (!current || !purchaseHistory(current).some((purchase) => purchase.id === purchaseId)) {
-      setPurchaseEditTarget(null); setNotice(ui("ไม่พบประวัติการซื้อนี้ กรุณาเปิดรายการใหม่", "Purchase no longer exists. Reopen the record.")); return;
+      setPurchaseEditTarget(null); setNotice(ui("ไม่พบประวัติการซื้อนี้ กรุณาเปิดรายการใหม่", "Purchase no longer exists. Reopen the record."), "error"); return;
     }
     setEntries((previous) => updatePurchaseDetails(previous, entryId, purchaseId, store, price));
     setPurchaseEditTarget(null); setNotice(ui("แก้ไขประวัติการซื้อแล้ว", "Purchase updated"), "success");
   };
   const buyAgain = (entry: Entry) => {
-    setPurchaseStoreError(false);
+
     setShoppingTargetId("");
     setEditingEntry(entry);
     setForm((current) => ({ ...current, name: entry.name, category: entry.category, store: "", price: "", purchaseQuantity: "1", purchaseUnit: entry.purchases?.at(-1)?.unit ?? (isMedicineEntry(entry.category, entry.name) ? "เม็ด" : "ชิ้น"), stockAddedQuantity: "", paidDate: today() }));
@@ -794,28 +794,28 @@ export default function Home() {
   const saveEntry = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!modal || !form.name.trim()) return;
-    if (productForm && form.trackStock && (form.stockQuantity === "" || form.stockDailyUse === "" || Number(form.stockDailyUse) <= 0)) { setNotice("กรุณาระบุจำนวนคงเหลือและจำนวนที่ใช้ต่อวัน"); return; }
-    if (medicineForm && form.medReminders.length > 0 && medicineRecipientMode === "selected" && !medicineRecipientIds.some((id) => householdPeople.some((person) => person.user_id === id))) { setNotice(ui("เลือกสมาชิกที่จะรับแจ้งเตือนอย่างน้อย 1 คน", "Select at least one family member to notify.")); return; }
-    if (form.serviceAutoDeduct && recordKind === "service" && modal !== "renew" && (!Number.isInteger(Number(form.serviceAutoAmount)) || Number(form.serviceAutoAmount) < 1 || !Number.isInteger(Number(form.serviceAutoEveryDays)) || Number(form.serviceAutoEveryDays) < 1)) { setNotice("กรุณาระบุจำนวนที่หักและรอบวันเป็นจำนวนเต็มมากกว่า 0"); return; }
+    if (productForm && form.trackStock && (form.stockQuantity === "" || form.stockDailyUse === "" || Number(form.stockDailyUse) <= 0)) { setNotice(ui("กรุณาระบุจำนวนคงเหลือและจำนวนที่ใช้ต่อวัน","Enter the remaining quantity and daily use."), "error"); return; }
+    if (medicineForm && form.medReminders.length > 0 && medicineRecipientMode === "selected" && !medicineRecipientIds.some((id) => householdPeople.some((person) => person.user_id === id))) { setNotice(ui("เลือกสมาชิกที่จะรับแจ้งเตือนอย่างน้อย 1 คน", "Select at least one family member to notify."), "error"); return; }
+    if (form.serviceAutoDeduct && recordKind === "service" && modal !== "renew" && (!Number.isInteger(Number(form.serviceAutoAmount)) || Number(form.serviceAutoAmount) < 1 || !Number.isInteger(Number(form.serviceAutoEveryDays)) || Number(form.serviceAutoEveryDays) < 1)) { setNotice(ui("กรุณาระบุจำนวนที่หักและรอบวันเป็นจำนวนเต็มมากกว่า 0","Enter a whole-number amount and interval greater than zero."), "error"); return; }
     if (modal === "category") {
-      if (categories.some((item) => item.name.toLowerCase() === form.name.trim().toLowerCase()) || extraCategories.some((item) => item.name.toLowerCase() === form.name.trim().toLowerCase())) { setNotice("มีหมวดหมู่นี้แล้ว"); return; }
-      setExtraCategories((prev) => [...prev, { name: form.name.trim(), icon: "tag", color: "blue" }]); setModal(null); setNotice("เพิ่มหมวดหมู่แล้ว"); return;
+      if (categories.some((item) => item.name.toLowerCase() === form.name.trim().toLowerCase()) || extraCategories.some((item) => item.name.toLowerCase() === form.name.trim().toLowerCase())) { setNotice(ui("มีหมวดหมู่นี้แล้ว","This category already exists."), "error"); return; }
+      setExtraCategories((prev) => [...prev, { name: form.name.trim(), icon: "tag", color: "blue" }]); setModal(null); setNotice(ui("เพิ่มหมวดหมู่แล้ว","Category added"), "success"); return;
     }
     if (modal === "purchase") {
-      if (!form.store.trim()) { setPurchaseStoreError(true); setNotice(ui("กรุณาเลือกร้านก่อนบันทึกการซื้อ", "Choose a store before saving")); return; }
+      if (!form.store.trim()) { setNotice(ui("กรุณาเลือกร้านก่อนบันทึกการซื้อ", "Choose a store before saving"), "error"); return; }
       const quantity = Number(form.purchaseQuantity);
       const price = Number(form.price);
       const shopping = entries.find((entry) => entry.id === shoppingTargetId && entry.kind === "shopping");
       const purchaseTarget = editingEntry?.kind === "item" && !isFinanceRecord(editingEntry) ? editingEntry : undefined;
       if (!purchaseTarget && !shopping) return;
-      if (!form.price || !Number.isFinite(price) || price < 0) { setNotice(ui("กรุณาระบุราคา", "Enter a valid price")); return; }
+      if (!form.price || !Number.isFinite(price) || price < 0) { setNotice(ui("กรุณาระบุราคา", "Enter a valid price"), "error"); return; }
       if (!Number.isFinite(quantity) || quantity <= 0 || (!shopping && !Number.isInteger(quantity))) {
-        setNotice(shopping ? ui("กรุณาระบุจำนวนที่ซื้อมากกว่า 0", "Enter a quantity greater than zero") : ui("กรุณาระบุจำนวนที่ซื้อเป็นจำนวนเต็มมากกว่า 0", "Enter a whole-number quantity greater than zero"));
+        setNotice(shopping ? ui("กรุณาระบุจำนวนที่ซื้อมากกว่า 0", "Enter a quantity greater than zero") : ui("กรุณาระบุจำนวนที่ซื้อเป็นจำนวนเต็มมากกว่า 0", "Enter a whole-number quantity greater than zero"), "error");
         return;
       }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(form.paidDate)) { setNotice(ui("กรุณาระบุวันที่ซื้อ", "Enter the purchase date")); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(form.paidDate)) { setNotice(ui("กรุณาระบุวันที่ซื้อ", "Enter the purchase date"), "error"); return; }
       const stockAdded = packagingStockAmount(purchaseTarget, quantity, form.purchaseUnit) ?? (form.stockAddedQuantity.trim() === "" ? 0 : Number(form.stockAddedQuantity));
-      if (!Number.isFinite(stockAdded) || stockAdded < 0) { setNotice(ui("กรุณาระบุจำนวนเพิ่มคงเหลือให้ถูกต้อง", "Enter a valid stock amount")); return; }
+      if (!Number.isFinite(stockAdded) || stockAdded < 0) { setNotice(ui("กรุณาระบุจำนวนเพิ่มคงเหลือให้ถูกต้อง", "Enter a valid stock amount"), "error"); return; }
       const purchase: Purchase = { id: crypto.randomUUID(), date: form.paidDate, store: form.store.trim(), price: quantity * price, quantity, unit: form.purchaseUnit.trim() || "ชิ้น" };
       setEntries((previous) => {
         if (shopping && !previous.some((entry) => entry.id === shopping.id && entry.kind === "shopping" && !entry.shopping?.completedAt)) return previous;
@@ -851,7 +851,7 @@ export default function Home() {
         updated.date = updated.startDate;
       }
       setEntries((prev) => prev.map((entry) => entry.id === editingEntry.id ? updated : entry));
-      setModal(null); setEditingEntry(null); setNotice("แก้ไขรายการแล้ว", "success"); return;
+      setModal(null); setEditingEntry(null); setNotice(ui("แก้ไขรายการแล้ว","Record updated"), "success"); return;
     }
     if (modal === "renew") {
       if (editingEntry?.kind !== "service") return;
@@ -859,7 +859,7 @@ export default function Home() {
       const amount = Math.max(0, Number(form.price) || 0);
       const payment: Payment = { paidAt: form.paidDate || today(), startAt: form.startDate || today(), amount, quantity, note: form.note.trim() || undefined };
       setEntries((prev) => prev.map((entry) => entry.id === editingEntry.id ? startServiceRound(entry, payment) : entry));
-      setModal(null); setEditingEntry(null); setNotice(`เพิ่ม ${quantity} ${form.unit} ให้ ${editingEntry.name} แล้ว`); return;
+      setModal(null); setEditingEntry(null); setNotice(ui(`เพิ่ม ${quantity} ${form.unit} ให้ ${editingEntry.name} แล้ว`, `Added ${quantity} ${form.unit} to ${editingEntry.name}`), "success"); return;
     }
     if (!recordKind || recordKind === "calendar" || recordKind === "shopping") return;
     const entryKind = recordKind;
@@ -879,7 +879,7 @@ export default function Home() {
       if (isMedicineEntry(form.category, form.name) && Number(form.packageUnitsPerInner) > 0) newEntry.packaging = { baseUnit: form.packageBaseUnit.trim() || "เม็ด", innerUnit: form.packageInnerUnit.trim() || "แผง", unitsPerInner: Number(form.packageUnitsPerInner), outerUnit: form.packageOuterUnit.trim() || undefined, innersPerOuter: Number(form.packageInnersPerOuter) > 0 ? Number(form.packageInnersPerOuter) : undefined };
     }
     if (entryKind === "service") { const quantity = Number(form.total) || 1; const amount = Number(form.price) || 0; const payment: Payment = { paidAt: form.paidDate || today(), startAt: form.startDate || today(), amount, quantity }; newEntry.total = quantity; newEntry.remaining = quantity; newEntry.unit = form.unit || "ครั้ง"; newEntry.paidDate = payment.paidAt; newEntry.startDate = payment.startAt; newEntry.payments = [{ ...payment, carriedQuantity: 0 }]; newEntry.events = []; if (form.serviceAutoDeduct) newEntry.serviceAuto = { amount: Number(form.serviceAutoAmount), everyDays: Number(form.serviceAutoEveryDays), anchorDate: payment.startAt, baseRemaining: quantity }; }
-    setEntries((prev) => [newEntry, ...prev]); setModal(null); openCategory(newEntry.category); setNotice("เพิ่มรายการเรียบร้อยแล้ว", "success");
+    setEntries((prev) => [newEntry, ...prev]); setModal(null); openCategory(newEntry.category); setNotice(ui("เพิ่มรายการเรียบร้อยแล้ว","Record added"), "success");
   };
   const removeEntry = (entry: Entry) => setDeleteTarget(entry);
   const removeCalendarOccurrence = (entry: Entry, date: string) => {
@@ -893,13 +893,13 @@ export default function Home() {
     setEntries((current) => current.map((item) => item.id === entry.id && item.calendar?.recurrence ? { ...item, calendar: { ...item.calendar, recurrence: { ...item.calendar.recurrence, excludedDates: [...new Set([...(item.calendar.recurrence.excludedDates ?? []), date])] } } } : item));
     setDeleteOccurrenceTarget(null);
     if (selectedEntryId === entry.id) closeDetail();
-    setNotice(ui("ลบนัดหมายครั้งนี้แล้ว", "This occurrence was deleted"));
+    setNotice(ui("ลบนัดหมายครั้งนี้แล้ว", "This occurrence was deleted"), "success");
   };
   const confirmRemove = () => {
     if (!deleteTarget) return;
     setEntries((prev) => prev.filter((item) => item.id !== deleteTarget.id));
     if (selectedEntryId === deleteTarget.id) { setSelectedEntryId(null); const url = new URL(window.location.href); url.searchParams.delete("item"); window.history.replaceState(null, "", url); }
-    setNotice("ลบรายการแล้ว");
+    setNotice(ui("ลบรายการแล้ว","Record deleted"), "success");
     setDeleteTarget(null);
   };
   const confirmRemovePastAppointments = () => {
@@ -918,7 +918,7 @@ export default function Home() {
       window.history.replaceState(null, "", url);
     }
     setDeletePastAppointmentsOpen(false);
-    setNotice(ui("ลบนัดหมายที่ผ่านไปแล้ว", "Past appointments deleted"));
+    setNotice(ui("ลบนัดหมายที่ผ่านไปแล้ว", "Past appointments deleted"), "success");
   };
   const confirmPhotoRemove = () => {
     if (!photoDeleteTarget) return;
@@ -934,7 +934,7 @@ export default function Home() {
       }));
     }
     setPhotoDeleteTarget(null);
-    setNotice(photoDeleteTarget.kind === "attachment" ? ui("ลบไฟล์แนบแล้ว", "Attachment removed") : ui("ลบรูปภาพแล้ว", "Photo removed"));
+    setNotice(photoDeleteTarget.kind === "attachment" ? ui("ลบไฟล์แนบแล้ว", "Attachment removed") : ui("ลบรูปภาพแล้ว", "Photo removed"), "success");
   };
   const exportData = async () => {
     if (backupBusy) return;
@@ -946,7 +946,7 @@ export default function Home() {
       if (window.matchMedia("(max-width: 760px)").matches && navigator.canShare?.({ files: [new File([blob], filename, { type: "application/json" })] })) {
         try {
           await navigator.share({ files: [new File([blob], filename, { type: "application/json" })], title: ui("ข้อมูลสำรองบ้านของเรา", "Our Home backup") });
-          setNotice(ui("ส่งไฟล์สำรองแล้ว", "Backup shared"));
+          setNotice(ui("ส่งไฟล์สำรองแล้ว", "Backup shared"), "success");
           return;
         } catch (cause) { if (cause instanceof DOMException && cause.name === "AbortError") return; }
       }
@@ -955,8 +955,8 @@ export default function Home() {
       anchor.href = url; anchor.download = filename;
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-      setNotice(ui("ดาวน์โหลดข้อมูลสำรองพร้อมรูปและเอกสารแล้ว", "Backup downloaded with photos and documents"));
-    } catch (cause) { setNotice(ui("สำรองข้อมูลไม่สำเร็จ: ", "Backup failed: ") + (cause instanceof Error ? cause.message : String(cause))); }
+      setNotice(ui("ดาวน์โหลดข้อมูลสำรองพร้อมรูปและเอกสารแล้ว", "Backup downloaded with photos and documents"), "success");
+    } catch (cause) { setNotice(ui("สำรองข้อมูลไม่สำเร็จ: ", "Backup failed: ") + (cause instanceof Error ? cause.message : String(cause)), "error"); }
     finally { setBackupBusy(false); }
   };
   const openDetail = (id: string, occurrenceDate?: string) => { const url = new URL(window.location.href); url.searchParams.set("item", id); if (occurrenceDate) url.searchParams.set("occurrence", occurrenceDate); else url.searchParams.delete("occurrence"); window.history.pushState({ homeLoveDetail: true }, "", url); setSelectedEntryId(id); setSelectedOccurrenceDate(occurrenceDate ?? null); };
@@ -965,7 +965,7 @@ export default function Home() {
     setReadAlertKeys((current) => new Set([...current, ...keys]));
     if (cloud && loadedUser.current && householdId) {
       const { error } = await cloud.from("notification_reads").upsert(keys.map((occurrence_key) => ({ occurrence_key, user_id: loadedUser.current, household_id: householdId })), { onConflict: "user_id,household_id,occurrence_key", ignoreDuplicates: true });
-      if (error) setNotice(ui("บันทึกสถานะการอ่านไม่สำเร็จ", "Could not sync read status"));
+      if (error) setNotice(ui("บันทึกสถานะการอ่านไม่สำเร็จ", "Could not sync read status"), "error");
     } else if (householdId) {
       try { const previous = JSON.parse(localStorage.getItem(`home-love-alert-reads-${householdId}`) || "[]") as string[]; localStorage.setItem(`home-love-alert-reads-${householdId}`, JSON.stringify([...new Set([...previous, ...keys])].slice(-1000))); } catch { /* Keep this session's read state. */ }
     }
@@ -1000,7 +1000,7 @@ export default function Home() {
     if (!await switchHousehold(id)) return;
     localStorage.setItem(`baanjai-default-household-${loadedUser.current}`, id);
     setDefaultHouseholdId(id);
-    setNotice(language === "en" ? "Default home saved" : "ตั้งเป็นบ้านหลักแล้ว");
+    setNotice(language === "en" ? "Default home saved" : "ตั้งเป็นบ้านหลักแล้ว", "success");
   };
   const createInvite = async () => {
     setHouseholdBusy(true);
@@ -1015,7 +1015,7 @@ export default function Home() {
     try {
       await renameHousehold(id, name);
       setHouseholds((current) => current.map((house) => house.id === id ? { ...house, name: name.trim() } : house));
-      setNotice(language === "en" ? "Home name saved" : "บันทึกชื่อบ้านแล้ว");
+      setNotice(language === "en" ? "Home name saved" : "บันทึกชื่อบ้านแล้ว", "success");
       return true;
     } catch (error) {
       setHouseholdError(error instanceof Error ? error.message : "เปลี่ยนชื่อบ้านไม่สำเร็จ");
@@ -1034,7 +1034,7 @@ export default function Home() {
       await loadHouseholdData(joinedId);
       setInviteCode("");
       setTab("home");
-      setNotice(language === "en" ? "Joined the household" : "เข้าร่วมบ้านแล้ว");
+      setNotice(language === "en" ? "Joined the household" : "เข้าร่วมบ้านแล้ว", "success");
     } catch (error) {
       if (joinedId) {
         const list = await withHouseholdTimeout(listHouseholds()).catch(() => null);
@@ -1059,7 +1059,7 @@ export default function Home() {
     setShoppingDialog("edit");
   };
   const openShoppingBuy = (entry: Entry) => {
-    setPurchaseStoreError(false);
+
     const linked = entries.find((item) => item.id === entry.shopping?.linkedEntryId && item.kind === "item" && !isFinanceRecord(item));
     setShoppingTargetId(entry.id);
     setEditingEntry(linked ?? null);
@@ -1074,20 +1074,20 @@ export default function Home() {
     const newEntry: Entry = { id: crypto.randomUUID(), name, category: "รายการที่ต้องซื้อ", kind: "shopping", date: today(), actor: "คุณ", note: shoppingForm.note.trim() || undefined, shopping: { linkedEntryId: linked?.id, targetCategory: linked?.category ?? shoppingForm.targetCategory, dueDate: shoppingForm.dueDate || today(), quantity, unit: shoppingForm.unit.trim() || "ชิ้น" } };
     if (shoppingDialog === "edit") {
       const target = entries.find((entry) => entry.id === shoppingTargetId && entry.kind === "shopping" && !entry.shopping?.completedAt);
-      if (!target) { setNotice(ui("รายการนี้ถูกซื้อหรือลบแล้ว กรุณาเปิดรายการใหม่", "This item was purchased or removed. Reopen the list.")); return; }
+      if (!target) { setNotice(ui("รายการนี้ถูกซื้อหรือลบแล้ว กรุณาเปิดรายการใหม่", "This item was purchased or removed. Reopen the list."), "error"); return; }
       setEntries((previous) => previous.map((entry) => entry.id === target.id && !entry.shopping?.completedAt
         ? { ...entry, name, note: newEntry.note, shopping: { ...entry.shopping, ...newEntry.shopping! } } : entry));
     } else {
       setEntries((previous) => [newEntry, ...previous]);
     }
     setShoppingDialog(null); setShoppingTargetId("");
-    setNotice(shoppingDialog === "edit" ? ui("บันทึกการแก้ไขแล้ว", "Changes saved") : ui("เพิ่มในรายการที่ต้องซื้อแล้ว", "Added to shopping list"));
+    setNotice(shoppingDialog === "edit" ? ui("บันทึกการแก้ไขแล้ว", "Changes saved") : ui("เพิ่มในรายการที่ต้องซื้อแล้ว", "Added to shopping list"), "success");
   };
   const changeNotificationPreference = async (name: string, enabled: boolean) => {
     if (!cloud) { const next = { ...notificationPreferences, [name]: enabled }; localStorage.setItem("home-love-notification-preferences", JSON.stringify(next)); setNotificationPreferences(next); return; }
     const next = { ...notificationPreferences, [name]: enabled };
     const { error } = await cloud.auth.updateUser({ data: { notification_preferences: next } });
-    if (error) { setNotice(ui("บันทึกการตั้งค่าแจ้งเตือนไม่สำเร็จ", "Could not save notification settings")); return; }
+    if (error) { setNotice(ui("บันทึกการตั้งค่าแจ้งเตือนไม่สำเร็จ", "Could not save notification settings"), "error"); return; }
     setNotificationPreferences(next);
     setNotice(ui("บันทึกการตั้งค่าแล้ว", "Settings saved"), "success");
   };
@@ -1095,7 +1095,7 @@ export default function Home() {
     const next = readMedicineSettings(value);
     if (cloud) {
       const { error } = await cloud.auth.updateUser({ data: { medicine_notification_settings: next } });
-      if (error) { setNotice(ui("บันทึกการตั้งค่าแจ้งเตือนไม่สำเร็จ", "Could not save notification settings")); return false; }
+      if (error) { setNotice(ui("บันทึกการตั้งค่าแจ้งเตือนไม่สำเร็จ", "Could not save notification settings"), "error"); return false; }
     } else localStorage.setItem("home-love-medicine-settings", JSON.stringify(next));
     setMedicineSettings(next); return true;
   };
@@ -1194,7 +1194,16 @@ export default function Home() {
     setShowInstallGuide(true);
   };
   const dismissInstallBanner = () => { sessionStorage.setItem("home-love-install-dismissed", "1"); setShowInstallBanner(false); setShowInstallGuide(false); };
-  const applyAppUpdate = () => startup?.openUpdate();
+  useEffect(() => {
+    if (!appUpdateReady) { updateToastShown.current = false; return; }
+    if (startup?.showingSplash) return;
+    if (updateToastShown.current) return;
+    updateToastShown.current = true;
+    setNotice(language === "en" ? "A new app version is ready" : "มีแอปเวอร์ชันใหม่พร้อมอัปเดต", "info", { action: {
+      label: language === "en" ? "Update now" : "อัปเดตตอนนี้",
+      onClick: () => startup?.openUpdate(),
+    } });
+  }, [appUpdateReady, language, setNotice, startup]);
   const greetingIcon = hour < 11 ? "sunrise" : hour < 16 ? "sun" : hour < 19 ? "sunset" : "moon";
 
   if (!ready) return null;
@@ -1219,16 +1228,15 @@ export default function Home() {
     <section className="main-column" id="home">
       <header className="topbar">{tab !== "home" && <button type="button" className="menu-back-button" onClick={() => openTab("home")} aria-label={ui("กลับหน้าหลัก", "Back to home")}><Icon name="back" size={20}/></button>}<div className="breadcrumb"><button type="button" className="breadcrumb-house" onClick={() => cloudEnabled && setTab("settings")}>{households.find((house) => house.id === householdId)?.name ?? ui("บ้านของเรา", "Our home")}</button><Icon name="chevron" size={15}/><strong>{(navItems.find((item) => item.id === tab)?.label ?? (tab === "preparations" ? ui(preparationCategory, "Things to prepare") : tab === "calendar" ? ui("บันทึกแจ้งเตือน", "Calendar") : tab === "places" ? categoryLabel(placesCategory, language) : copy.history))}</strong></div><div className="top-actions"><span className={`sync-status ${cloudError ? "sync-error" : cloudSaving ? "sync-saving" : ""}`} role="status" title={cloudEnabled ? cloudError ? ui("ซิงก์มีปัญหา", "Sync issue") : cloudSaving ? ui("กำลังบันทึก", "Saving") : ui("บันทึกแล้ว", "Saved") : copy.synced} aria-label={cloudEnabled ? cloudError ? ui("ซิงก์มีปัญหา", "Sync issue") : cloudSaving ? ui("กำลังบันทึก", "Saving") : ui("บันทึกแล้ว", "Saved") : copy.synced}><i/></span><button type="button" className="language-toggle" onClick={() => setLanguage((current) => current === "th" ? "en" : "th")} aria-label={language === "th" ? "เปลี่ยนภาษาเป็นอังกฤษ" : "Switch language to Thai"} title={language === "th" ? "English" : "ไทย"}>{language.toUpperCase()}</button><button className="icon-button notification-button" aria-label={ui(`การแจ้งเตือนที่ยังไม่อ่าน ${unreadAlertCount} รายการ`, `${unreadAlertCount} unread notifications`)} aria-expanded={showAlerts} onClick={() => setShowAlerts((value) => !value)}><Icon name="bell"/>{unreadAlertCount > 0 && <span className="notification-count">{unreadAlertCount > 99 ? "99+" : unreadAlertCount}</span>}</button><button className="avatar top-avatar" aria-label={ui("จัดการบัญชีและบ้าน", "Account and household")} onClick={() => setTab("settings")}>{profilePhotoUrl ? <img src={profilePhotoUrl} alt=""/> : "ค"}</button></div></header>
       {cloudError && <div className="cloud-sync-error"><ErrorFeedback message={cloudError}/><button type="button" onClick={() => setSyncRevision((value) => value + 1)}>{ui("ลองอีกครั้ง", "Retry")}</button></div>}
-      {pendingLocalImport && <div className="cloud-import-banner"><span>{ui(`พบบันทึกเดิม ${pendingLocalImport.entries.length} รายการในเครื่องนี้`, `Found ${pendingLocalImport.entries.length} local records on this device`)}</span><button type="button" onClick={() => { setEntries(pendingLocalImport.entries); setExtraCategories(pendingLocalImport.categories); setPendingLocalImport(null); setNotice(ui("กำลังนำข้อมูลเดิมเข้าบัญชี", "Importing local records")); }}>{ui("นำเข้าบัญชี", "Import")}</button><button type="button" onClick={() => setPendingLocalImport(null)}>{ui("ภายหลัง", "Later")}</button></div>}
+      {pendingLocalImport && <div className="cloud-import-banner"><span>{ui(`พบบันทึกเดิม ${pendingLocalImport.entries.length} รายการในเครื่องนี้`, `Found ${pendingLocalImport.entries.length} local records on this device`)}</span><button type="button" onClick={() => { setEntries(pendingLocalImport.entries); setExtraCategories(pendingLocalImport.categories); setPendingLocalImport(null); setNotice(ui("กำลังนำข้อมูลเดิมเข้าบัญชี", "Importing local records"), "info"); }}>{ui("นำเข้าบัญชี", "Import")}</button><button type="button" onClick={() => setPendingLocalImport(null)}>{ui("ภายหลัง", "Later")}</button></div>}
       {showAlerts && <ConfirmationPopup labelledBy="notification-popup-title" onCancel={() => setShowAlerts(false)}><section className="alerts-popover" aria-label={ui("รายการแจ้งเตือน", "Notifications")}><div className="alerts-heading"><div><strong id="notification-popup-title">{ui("การแจ้งเตือน", "Notifications")}</strong><small>{ui(`${unreadAlertCount} รายการที่ยังไม่อ่าน`, `${unreadAlertCount} unread`)}</small></div><button type="button" aria-label={ui("ปิดการแจ้งเตือน", "Close notifications")} onClick={() => setShowAlerts(false)}><Icon name="close" size={16}/></button></div>{inAppAlerts.length ? <><ul>{inAppAlerts.map((alert) => <li key={alert.key} className={readAlertKeys.has(alert.key) ? "is-read" : "is-unread"}><span className="alert-dot"/><div><strong>{alert.title}</strong><small>{alert.body}</small><small>{new Date(alert.occurredAt).toLocaleString(language === "en" ? "en-GB" : "th-TH", { dateStyle: "medium", timeStyle: "short" })}</small></div><button type="button" onClick={() => { void markAlertsRead([alert.key]); setShowAlerts(false); openDetail(alert.entryId, alert.occurrenceDate); }}>{ui("ดู", "View")}</button></li>)}</ul>{unreadAlertCount > 0 && <button className="alerts-mark-all" type="button" onClick={() => void markAlertsRead(inAppAlerts.map((alert) => alert.key))}>{ui("ทำเครื่องหมายว่าอ่านทั้งหมด", "Mark all as read")}</button>}</> : <p className="alerts-empty">{ui("ยังไม่มีการแจ้งเตือน", "No notifications yet")}</p>}{notificationPermission !== "denied" && !pushReady && <button className="enable-notifications" type="button" disabled={phoneNotifications.busy} onClick={() => void enablePush()}>{ui("เปิดแจ้งเตือนบนโทรศัพท์", "Enable phone notifications")}</button>}{pushReady && <p className="notification-help">{ui("เปิดเว็บพุชแล้ว", "Web Push enabled")}</p>}{notificationPermission === "denied" && <p className="notification-help">{ui("การแจ้งเตือนถูกปิดไว้ เปิดสิทธิ์ได้ในการตั้งค่าเว็บไซต์", "Notifications are blocked in site settings")}</p>}{notificationPermission === "unsupported" && <p className="notification-help">{ui("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน", "This browser does not support notifications")}</p>}</section></ConfirmationPopup>}
-      {appUpdateReady && <aside className="app-update-tab" role="status"><span className="app-update-icon"><Icon name="download" size={22}/></span><span className="app-update-copy"><strong>{ui("มีแอปเวอร์ชันใหม่", "A new app version is ready")}</strong><small>{ui("กดอัปเดตได้ทันที โดยไม่ต้องปิดแอป", "Update now without closing the app")}</small></span><button type="button" onClick={applyAppUpdate}>{ui("อัปเดตตอนนี้", "Update now")}</button></aside>}
 
       <div className="content-area">
         {tab === "preparations" ? <PreparationsPage key={householdId} entries={entries} language={language} today={todayValue} onSave={(updated) => { setEntries((current) => current.some((entry) => entry.id === updated.id) ? current.map((entry) => entry.id === updated.id ? updated : entry) : [updated, ...current]); setNotice(ui("บันทึกสิ่งที่ต้องเตรียมแล้ว", "Checklist saved"), "success"); }} onRemoveList={(removed) => { setEntries((current) => { const ids = preparationRemovalIds(current, removed.id); return current.filter((entry) => !ids.has(entry.id)); }); setNotice(ui("ลบชุดรายการแล้ว", "Checklist deleted"), "success"); }} onRemove={(removed) => { setEntries((current) => current.filter((entry) => entry.id !== removed.id)); setNotice(ui("ลบรายการแล้ว", "Item deleted"), "success"); }}/> : tab === "travel" ? <TravelPage key={householdId} entries={entries} language={language} today={todayValue} selection={travelTarget} onSelect={setTravelTarget}
           onSave={saveTravelRecord} onRemove={removeTravelRecord} onCalendar={openTravelCalendar}/>
         : tab === "places" ? <PlacesPage key={householdId} entries={entries} language={language} onAdd={openPlaceEditor} onOpen={openDetail} onStar={togglePlaceStar}/>
         : tab === "vault" ? <PasswordVault key={loadedUser.current || "local"} scope={loadedUser.current || "local"} language={language}/>
-        : tab === "settings" ? <SettingsPage houses={households} activeId={householdId} defaultHouseholdId={defaultHouseholdId} inviteCode={inviteCode} busy={householdBusy} error={householdError} language={language} userId={loadedUser.current} userEmail={userEmail} isAdmin={appAdmin} profilePhotoUrl={profilePhotoUrl} userDisplayName={userDisplayName} onDisplayNameChange={async (name) => { if (!cloud) return false; const { error } = await cloud.auth.updateUser({ data: { full_name: name } }); if (error) return false; setUserDisplayName(name); return true; }} displaySettings={displaySettings} phoneNotifications={<NotificationSettings language={language} permission={notificationPermission} hint={phoneNotifications.hint} enabled={pushReady} busy={phoneNotifications.busy} message={phoneNotifications.message} onEnable={() => void enablePush()}/>} medicineSettings={medicineSettings} onMedicineSettingsChange={changeMedicineSettings} notificationPreferences={notificationPreferences} onNotificationPreferenceChange={(name, enabled) => void changeNotificationPreference(name, enabled)} onPhotoChanged={setProfilePhotoUrl} onMediaPickerStart={() => { mediaPickerOpen.current = true; }} onMediaPickerEnd={() => { mediaPickerOpen.current = false; }} onOpenAdmin={() => setShowAdmin(true)} onOpenHistory={() => { setCategory("ทั้งหมด"); setTab("history"); }} onSwitch={(id) => void switchHousehold(id)} onMakeDefault={(id) => void makeDefaultHousehold(id)} onRename={(id, name) => renameCurrentHousehold(id, name)} onInvite={() => void createInvite()} onJoin={(code) => void joinWithCode(code)} onSignOut={() => void signOut()}/> : <>
+        : tab === "settings" ? <SettingsPage houses={households} activeId={householdId} defaultHouseholdId={defaultHouseholdId} inviteCode={inviteCode} busy={householdBusy} error={householdError} language={language} userId={loadedUser.current} userEmail={userEmail} isAdmin={appAdmin} profilePhotoUrl={profilePhotoUrl} userDisplayName={userDisplayName} onDisplayNameChange={async (name) => { if (!cloud) return false; const { error } = await cloud.auth.updateUser({ data: { full_name: name } }); if (error) return false; setUserDisplayName(name); return true; }} displaySettings={displaySettings} phoneNotifications={<NotificationSettings language={language} permission={notificationPermission} hint={phoneNotifications.hint} enabled={pushReady} busy={phoneNotifications.busy} onEnable={() => void enablePush()}/>} medicineSettings={medicineSettings} onMedicineSettingsChange={changeMedicineSettings} notificationPreferences={notificationPreferences} onNotificationPreferenceChange={(name, enabled) => void changeNotificationPreference(name, enabled)} onPhotoChanged={setProfilePhotoUrl} onMediaPickerStart={() => { mediaPickerOpen.current = true; }} onMediaPickerEnd={() => { mediaPickerOpen.current = false; }} onOpenAdmin={() => setShowAdmin(true)} onOpenHistory={() => { setCategory("ทั้งหมด"); setTab("history"); }} onSwitch={(id) => void switchHousehold(id)} onMakeDefault={(id) => void makeDefaultHousehold(id)} onRename={(id, name) => renameCurrentHousehold(id, name)} onInvite={() => void createInvite()} onJoin={(code) => void joinWithCode(code)} onSignOut={() => void signOut()}/> : <>
         {(tab === "home" || tab === "calendar") && <section className="welcome-row"><div><div className="eyebrow"><span className="greeting-time-icon" aria-hidden="true"><Icon name={greetingIcon} size={18}/></span> {headerDate}</div>{tab === "home" ? <div className="welcome-heading-line"><h1>{ui("สวัสดี", "Hello")} {userDisplayName || ui("คุณ", "you")}</h1><p>{copy.intro}</p></div> : <><h1>{ui("บันทึกแจ้งเตือน", "Calendar")}</h1><p>{ui("บันทึกและจัดการแจ้งเตือนในบ้าน", "Manage household reminders")}</p></>}</div><button className="primary-button desktop-add" onClick={openCurrentForm}><Icon name="plus" size={21}/> {tab === "calendar" ? ui("เพิ่มการแจ้งเตือน", "Add reminder") : copy.add}</button></section>}
 
         {tab === "calendar" ? <CalendarPage key={calendarFocusDate ?? "calendar"} focusDate={calendarFocusDate} entries={entries} language={language} householdId={householdId} editTarget={calendarEditTarget} openRequest={calendarAddRequest} onEditDone={() => setCalendarEditId(null)} onSave={(entry) => { setEntries((previous) => [entry, ...previous]); setNotice(ui("บันทึกการแจ้งเตือนแล้ว", "Reminder saved"), "success"); }} onUpdate={(updated) => { setEntries((previous) => previous.map((entry) => entry.id === updated.id ? updated : entry)); setNotice(ui("บันทึกการแก้ไขแล้ว", "Changes saved"), "success"); }} onDelete={removeCalendarOccurrence} onDeletePast={() => setDeletePastAppointmentsOpen(true)} onOpenEntry={openDetail}/> : tab === "home" ? <>
@@ -1298,7 +1306,7 @@ export default function Home() {
     {modal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setModal(null); setEditingEntry(null); } }}>
       <form className="entry-modal record-form" onSubmit={saveEntry} aria-labelledby="record-form-title">
         <div className="modal-top"><div><span className="modal-kicker">{modal === "category" ? ui("หมวดหมู่", "Categories") : categoryLabel(form.category, language)}</span><h2 id="record-form-title">{recordTitle}</h2></div><button type="button" className="icon-button" onClick={() => { setModal(null); setEditingEntry(null); }} aria-label="ปิด"><Icon name="close"/></button></div>
-        {modal === "purchase" && <><label className="form-label">{ui("รายการ", "Item")}<input value={form.name} readOnly/></label><div className="form-label">{ui("ซื้อจากร้าน *", "Store *")}<CategorySelect value={form.store} memoryGroup="stores" options={[...new Set(entries.flatMap((entry) => [entry.store ?? "", ...(entry.purchases ?? []).map((purchase) => purchase.store)]).filter(Boolean))]} allowCreate language={language} placeholder={ui("ค้นหาหรือเพิ่มร้าน", "Search or add a store")} onChange={(value) => { setForm({ ...form, store: value }); setPurchaseStoreError(false); }}/>{purchaseStoreError && <span className="form-field-error" role="alert">{ui("กรุณาเลือกหรือเพิ่มร้านก่อนบันทึก", "Choose or add a store before saving")}</span>}</div><label className="form-label">{ui("ราคาต่อหน่วย (บาท)", "Unit price (THB)")}<input type="number" min="0" step="0.01" required value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })}/></label><div className="purchase-total-preview"><span>{ui("รายจ่ายรวม", "Total expense")}</span><strong>฿{currency(formPurchaseTotal)}</strong><small>{form.purchaseQuantity || "0"} × ฿{currency(Number(form.price) || 0)}</small></div><div className="form-row"><label className="form-label">{ui("จำนวนที่ซื้อ", "Quantity purchased")}<input type="number" min={shoppingTargetId ? "0.01" : "1"} step={shoppingTargetId ? "any" : "1"} required value={form.purchaseQuantity} onChange={(event) => setForm({ ...form, purchaseQuantity: event.target.value })}/></label><div className="form-label">{ui("หน่วยที่ซื้อ", "Purchase unit")}<CategorySelect value={form.purchaseUnit} memoryGroup="units" options={purchaseUnitOptions} allowCreate language={language} onChange={(value) => setForm({ ...form, purchaseUnit: value })}/></div></div>{purchasePackaging && <p className="purchase-unit-note">{ui(`ข้อมูลบรรจุ: 1 ${purchasePackaging.innerUnit} = ${purchasePackaging.unitsPerInner} ${purchasePackaging.baseUnit}${purchasePackaging.outerUnit ? ` · 1 ${purchasePackaging.outerUnit} = ${(purchasePackaging.innersPerOuter ?? 1) * purchasePackaging.unitsPerInner} ${purchasePackaging.baseUnit}` : ""} · ซื้อ ${form.purchaseQuantity || 0} ${form.purchaseUnit} = เพิ่ม ${formCalculatedStock ?? 0} ${purchasePackaging.baseUnit}`, "Package conversion and calculated stock are applied automatically")}</p>}<div className="form-label">{ui("วันที่ซื้อ", "Purchase date")}<DatePicker value={form.paidDate} onChange={(value) => setForm({ ...form, paidDate: value })} placeholder={ui("เลือกวันที่ซื้อ", "Choose purchase date")}/></div>{purchaseTargetEntry?.stock && <label className="form-label">{ui(`จำนวนที่เพิ่มเข้า (${purchaseTargetEntry.stock.unit})`, `Quantity added (${purchaseTargetEntry.stock.unit})`)}<input className="calculated-stock-input" type="number" min="0" step="any" placeholder="0" readOnly={formCalculatedStock !== null} value={formCalculatedStock !== null ? String(formCalculatedStock) : form.stockAddedQuantity} onChange={(event) => setForm({ ...form, stockAddedQuantity: event.target.value })}/>{formCalculatedStock !== null && <small className="calculated-stock-note">{ui("อ่านอย่างเดียว · คำนวณจากขนาดบรรจุ × จำนวนที่ซื้อ", "Read only · package size × purchase quantity")}</small>}</label>}</>}
+        {modal === "purchase" && <><label className="form-label">{ui("รายการ", "Item")}<input value={form.name} readOnly/></label><div className="form-label">{ui("ซื้อจากร้าน *", "Store *")}<CategorySelect value={form.store} memoryGroup="stores" options={[...new Set(entries.flatMap((entry) => [entry.store ?? "", ...(entry.purchases ?? []).map((purchase) => purchase.store)]).filter(Boolean))]} allowCreate language={language} placeholder={ui("ค้นหาหรือเพิ่มร้าน", "Search or add a store")} onChange={(value) => { setForm({ ...form, store: value }); }}/></div><label className="form-label">{ui("ราคาต่อหน่วย (บาท)", "Unit price (THB)")}<input type="number" min="0" step="0.01" required value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })}/></label><div className="purchase-total-preview"><span>{ui("รายจ่ายรวม", "Total expense")}</span><strong>฿{currency(formPurchaseTotal)}</strong><small>{form.purchaseQuantity || "0"} × ฿{currency(Number(form.price) || 0)}</small></div><div className="form-row"><label className="form-label">{ui("จำนวนที่ซื้อ", "Quantity purchased")}<input type="number" min={shoppingTargetId ? "0.01" : "1"} step={shoppingTargetId ? "any" : "1"} required value={form.purchaseQuantity} onChange={(event) => setForm({ ...form, purchaseQuantity: event.target.value })}/></label><div className="form-label">{ui("หน่วยที่ซื้อ", "Purchase unit")}<CategorySelect value={form.purchaseUnit} memoryGroup="units" options={purchaseUnitOptions} allowCreate language={language} onChange={(value) => setForm({ ...form, purchaseUnit: value })}/></div></div>{purchasePackaging && <p className="purchase-unit-note">{ui(`ข้อมูลบรรจุ: 1 ${purchasePackaging.innerUnit} = ${purchasePackaging.unitsPerInner} ${purchasePackaging.baseUnit}${purchasePackaging.outerUnit ? ` · 1 ${purchasePackaging.outerUnit} = ${(purchasePackaging.innersPerOuter ?? 1) * purchasePackaging.unitsPerInner} ${purchasePackaging.baseUnit}` : ""} · ซื้อ ${form.purchaseQuantity || 0} ${form.purchaseUnit} = เพิ่ม ${formCalculatedStock ?? 0} ${purchasePackaging.baseUnit}`, "Package conversion and calculated stock are applied automatically")}</p>}<div className="form-label">{ui("วันที่ซื้อ", "Purchase date")}<DatePicker value={form.paidDate} onChange={(value) => setForm({ ...form, paidDate: value })} placeholder={ui("เลือกวันที่ซื้อ", "Choose purchase date")}/></div>{purchaseTargetEntry?.stock && <label className="form-label">{ui(`จำนวนที่เพิ่มเข้า (${purchaseTargetEntry.stock.unit})`, `Quantity added (${purchaseTargetEntry.stock.unit})`)}<input className="calculated-stock-input" type="number" min="0" step="any" placeholder="0" readOnly={formCalculatedStock !== null} value={formCalculatedStock !== null ? String(formCalculatedStock) : form.stockAddedQuantity} onChange={(event) => setForm({ ...form, stockAddedQuantity: event.target.value })}/>{formCalculatedStock !== null && <small className="calculated-stock-note">{ui("อ่านอย่างเดียว · คำนวณจากขนาดบรรจุ × จำนวนที่ซื้อ", "Read only · package size × purchase quantity")}</small>}</label>}</>}
         {modal === "category" ? <label className="form-label">{ui("ชื่อหมวดหมู่", "Category name")}
           <input autoFocus required placeholder={ui("เช่น ของใช้สัตว์เลี้ยง", "e.g. Pet supplies")} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })}/>
         </label> : modal !== "purchase" && <section className="record-form-section">
@@ -1348,7 +1356,7 @@ export default function Home() {
         {medicineForm && <section className="record-form-section">
           <RecordFormHeading icon="package" title={ui("บรรจุภัณฑ์และรูปยา", "Packaging and photos")}/>
           <section className="packaging-form-section"><div className="medicine-form-heading"><span className="medicine-form-icon"><Icon name="package" size={16}/></span><div><strong>{ui("รูปแบบบรรจุ", "Package conversion")}</strong><small>{ui("ใช้คำนวณจำนวนคงเหลืออัตโนมัติเมื่อบันทึกการซื้อ", "Used to calculate stock automatically when recording a purchase")}</small></div></div><div className="packaging-equation"><div className="form-label">{ui("หน่วยย่อย", "Base unit")}<CategorySelect value={form.packageBaseUnit} memoryGroup="units" options={["เม็ด", "แคปซูล", "ซอง", "มล.", "กรัม"]} allowCreate onChange={(value) => setForm({ ...form, packageBaseUnit: value, stockUnit: value })}/></div><div className="packaging-pair"><label className="form-label">{ui(`จำนวน${form.packageBaseUnit || "หน่วย"}ต่อ${form.packageInnerUnit || "บรรจุภัณฑ์"}`, "Base units per inner package")}<input type="number" min="1" step="1" value={form.packageUnitsPerInner} onChange={(event) => setForm({ ...form, packageUnitsPerInner: event.target.value })}/></label><div className="form-label">{ui("หน่วยบรรจุชั้นที่ 1", "Inner package")}<CategorySelect value={form.packageInnerUnit} memoryGroup="units" options={["แผง", "ขวด", "ซอง", "หลอด"]} allowCreate onChange={(value) => setForm({ ...form, packageInnerUnit: value })}/></div></div><div className="packaging-pair"><label className="form-label">{ui(`จำนวน${form.packageInnerUnit || "หน่วย"}ต่อ${form.packageOuterUnit || "บรรจุภัณฑ์"}`, "Inner packages per outer package")}<input type="number" min="1" step="1" value={form.packageInnersPerOuter} onChange={(event) => setForm({ ...form, packageInnersPerOuter: event.target.value })}/></label><div className="form-label">{ui("หน่วยบรรจุชั้นที่ 2", "Outer package")}<CategorySelect value={form.packageOuterUnit} memoryGroup="units" options={["กล่อง", "แพ็ก", "ชุด"]} allowCreate onChange={(value) => setForm({ ...form, packageOuterUnit: value })}/></div></div></div><p>{ui(`ตัวอย่าง: 1 ${form.packageInnerUnit || "แผง"} = ${form.packageUnitsPerInner || 0} ${form.packageBaseUnit || "เม็ด"} · 1 ${form.packageOuterUnit || "กล่อง"} = ${(Number(form.packageUnitsPerInner) || 0) * (Number(form.packageInnersPerOuter) || 0)} ${form.packageBaseUnit || "เม็ด"}`, `Example: 1 ${form.packageInnerUnit} = ${form.packageUnitsPerInner} ${form.packageBaseUnit}`)}</p></section>
-          <div className="medicine-photo-field"><span className="medicine-photo-label">รูปถ่ายยา <small>เพิ่มได้สูงสุด 3 รูป · รูปละไม่เกิน 1 MB</small></span><div className="medicine-photo-grid">{form.photos.map((photo, index) => <div className="medicine-photo-preview" key={photo}><img src={photo} alt={`รูปยาที่แนบ ${index + 1}`}/><button type="button" className="medicine-photo-remove" aria-label={`ลบรูปที่ ${index + 1}`} onClick={() => setPhotoDeleteTarget({ kind: "form", index })}><Icon name="trash" size={14}/></button></div>)}{form.photos.length < 3 && <><label className="medicine-photo-button"><Icon name="camera" size={18}/><span><strong>ถ่ายรูป</strong><small>เปิดกล้องหลัง</small></span><input type="file" accept="image/*" capture="environment" onChange={async (event) => { const input = event.currentTarget; const file = input.files?.[0]; if (!file) return; try { const photo = await compressPhoto(file); setForm((current) => current.photos.length < 3 ? { ...current, photos: [...current.photos, photo] } : current); } catch { setNotice("รูปต้องย่อให้เหลือไม่เกิน 1 MB"); } finally { input.value = ""; } }}/></label><label className="medicine-photo-button"><Icon name="package" size={18}/><span><strong>เลือกรูป</strong><small>เลือกได้หลายรูป</small></span><input type="file" accept="image/*" multiple onChange={async (event) => { const input = event.currentTarget; const files = Array.from(input.files ?? []).slice(0, 3); if (!files.length) return; try { const photos = await Promise.all(files.map((file) => compressPhoto(file))); setForm((current) => ({ ...current, photos: [...current.photos, ...photos].slice(0, 3) })); if (files.length > 3) setNotice("เลือกได้สูงสุด 3 รูป"); } catch { setNotice("มีรูปที่ย่อให้เหลือไม่เกิน 1 MB ไม่สำเร็จ"); } finally { input.value = ""; } }}/></label></>}</div></div>
+          <div className="medicine-photo-field"><span className="medicine-photo-label">รูปถ่ายยา <small>เพิ่มได้สูงสุด 3 รูป · รูปละไม่เกิน 1 MB</small></span><div className="medicine-photo-grid">{form.photos.map((photo, index) => <div className="medicine-photo-preview" key={photo}><img src={photo} alt={`รูปยาที่แนบ ${index + 1}`}/><button type="button" className="medicine-photo-remove" aria-label={`ลบรูปที่ ${index + 1}`} onClick={() => setPhotoDeleteTarget({ kind: "form", index })}><Icon name="trash" size={14}/></button></div>)}{form.photos.length < 3 && <><label className="medicine-photo-button"><Icon name="camera" size={18}/><span><strong>ถ่ายรูป</strong><small>เปิดกล้องหลัง</small></span><input type="file" accept="image/*" capture="environment" onChange={async (event) => { const input = event.currentTarget; const file = input.files?.[0]; if (!file) return; try { const photo = await compressPhoto(file); setForm((current) => current.photos.length < 3 ? { ...current, photos: [...current.photos, photo] } : current); } catch { setNotice(ui("รูปต้องย่อให้เหลือไม่เกิน 1 MB","Photos must be reduced to 1 MB or less."), "error"); } finally { input.value = ""; } }}/></label><label className="medicine-photo-button"><Icon name="package" size={18}/><span><strong>เลือกรูป</strong><small>เลือกได้หลายรูป</small></span><input type="file" accept="image/*" multiple onChange={async (event) => { const input = event.currentTarget; const files = Array.from(input.files ?? []).slice(0, 3); if (!files.length) return; try { const photos = await Promise.all(files.map((file) => compressPhoto(file))); setForm((current) => ({ ...current, photos: [...current.photos, ...photos].slice(0, 3) })); if (files.length > 3) setNotice(ui("เลือกได้สูงสุด 3 รูป","Choose up to 3 photos."), "error"); } catch { setNotice(ui("มีรูปที่ย่อให้เหลือไม่เกิน 1 MB ไม่สำเร็จ","Some photos could not be reduced to 1 MB or less."), "error"); } finally { input.value = ""; } }}/></label></>}</div></div>
         </section>}
         {medicineForm && form.medMeals.length > 0 && <section className="record-form-section medicine-reminder-group">
           <section className="medicine-reminder-fields"><div className="medicine-form-heading"><span className="medicine-form-icon"><Icon name="bell" size={16}/></span><div><strong>{ui("เวลาแจ้งเตือน", "Reminder times")}</strong><small>{ui("ตั้งเวลาและข้อความสำหรับแต่ละมื้อ", "Set a time and message for each meal")}</small></div></div>{form.medMeals.map((meal) => { const reminder = form.medReminders.find((item) => item.meal === meal); const defaultTime = medicineSettings.times[meal] ?? "08:00"; return <div className="reminder-meal-row" key={meal}><label className="stock-toggle"><input type="checkbox" checked={Boolean(reminder)} onChange={(event) => setForm((current) => ({ ...current, medReminders: event.target.checked ? [...current.medReminders, { meal, time: defaultTime, message: "" }] : current.medReminders.filter((item) => item.meal !== meal) }))}/><span>{meal}</span></label>{reminder && <div className="form-row"><label className="form-label">{ui("เวลา", "Time")}<input type="time" value={reminder.time} onChange={(event) => setForm((current) => ({ ...current, medReminders: current.medReminders.map((item) => item.meal === meal ? { ...item, time: event.target.value } : item) }))}/></label><label className="form-label">{ui("ข้อความแจ้งเตือน", "Reminder text")}<input placeholder={ui(`ได้เวลากิน ${form.name || "ยา"}`, `Time for ${form.name || "medicine"}`)} value={reminder.message} onChange={(event) => setForm((current) => ({ ...current, medReminders: current.medReminders.map((item) => item.meal === meal ? { ...item, message: event.target.value } : item) }))}/></label></div>}</div>; })}</section>
@@ -1373,7 +1381,7 @@ export default function Home() {
           </div>}
           {modal !== "renew" && <section className="stock-form-section"><label className="stock-toggle"><input type="checkbox" checked={form.serviceAutoDeduct} onChange={(event) => setForm({ ...form, serviceAutoDeduct: event.target.checked })}/><span className="stock-toggle-mark"><Icon name="check" size={13}/></span><span><strong>{ui("หักสิทธิ์อัตโนมัติ", "Deduct service uses automatically")}</strong><small>{ui("เริ่มนับจากวันที่เริ่มต้น และหักเมื่อครบแต่ละรอบ", "Count from the start date and deduct after each interval.")}</small></span></label>{form.serviceAutoDeduct && <div className="stock-fields"><div className="form-row"><label className="form-label">{ui("หักครั้งละ", "Deduct each time")}<input type="number" min="1" step="1" required value={form.serviceAutoAmount} onChange={(event) => setForm({ ...form, serviceAutoAmount: event.target.value })}/></label><label className="form-label">{ui("ทุกกี่วัน", "Every how many days")}<input type="number" min="1" step="1" required value={form.serviceAutoEveryDays} onChange={(event) => setForm({ ...form, serviceAutoEveryDays: event.target.value })}/></label></div></div>}</section>}
         </section>}
-        {recordKind === "note" && <section className="record-form-section document-form-section"><span className="medicine-photo-label">ไฟล์เอกสาร <small>ไฟล์ละไม่เกิน 1 MB</small></span><div className="medicine-photo-grid">{form.attachments.map((attachment, index) => <div className="medicine-photo-preview document-preview" key={attachment.data}><Icon name="file" size={21}/><small>{attachment.name}</small><button type="button" className="medicine-photo-remove" aria-label={`ลบไฟล์ที่ ${index + 1}`} onClick={() => setPhotoDeleteTarget({ kind: "attachment", index })}><Icon name="trash" size={14}/></button></div>)}{form.attachments.length < 3 && <><label className="medicine-photo-button"><Icon name="camera" size={18}/><span><strong>ถ่ายรูป</strong><small>ย่ออัตโนมัติ</small></span><input type="file" accept="image/*" capture="environment" onChange={async (event) => { const input = event.currentTarget; const file = input.files?.[0]; if (!file) return; try { const attachment = await documentAttachment(file); setForm((current) => ({ ...current, attachments: [...current.attachments, attachment].slice(0, 3) })); } catch { setNotice("ไฟล์ต้องมีขนาดไม่เกิน 1 MB"); } finally { input.value = ""; } }}/></label><label className="medicine-photo-button"><Icon name="file" size={18}/><span><strong>อัปโหลดไฟล์</strong><small>รูปภาพหรือ PDF</small></span><input type="file" accept="image/*,application/pdf" onChange={async (event) => { const input = event.currentTarget; const file = input.files?.[0]; if (!file) return; try { const attachment = await documentAttachment(file); setForm((current) => ({ ...current, attachments: [...current.attachments, attachment].slice(0, 3) })); } catch { setNotice("ไฟล์ต้องมีขนาดไม่เกิน 1 MB"); } finally { input.value = ""; } }}/></label></>}</div></section>}
+        {recordKind === "note" && <section className="record-form-section document-form-section"><span className="medicine-photo-label">ไฟล์เอกสาร <small>ไฟล์ละไม่เกิน 1 MB</small></span><div className="medicine-photo-grid">{form.attachments.map((attachment, index) => <div className="medicine-photo-preview document-preview" key={attachment.data}><Icon name="file" size={21}/><small>{attachment.name}</small><button type="button" className="medicine-photo-remove" aria-label={`ลบไฟล์ที่ ${index + 1}`} onClick={() => setPhotoDeleteTarget({ kind: "attachment", index })}><Icon name="trash" size={14}/></button></div>)}{form.attachments.length < 3 && <><label className="medicine-photo-button"><Icon name="camera" size={18}/><span><strong>ถ่ายรูป</strong><small>ย่ออัตโนมัติ</small></span><input type="file" accept="image/*" capture="environment" onChange={async (event) => { const input = event.currentTarget; const file = input.files?.[0]; if (!file) return; try { const attachment = await documentAttachment(file); setForm((current) => ({ ...current, attachments: [...current.attachments, attachment].slice(0, 3) })); } catch { setNotice(ui("ไฟล์ต้องมีขนาดไม่เกิน 1 MB","Files must be 1 MB or less."), "error"); } finally { input.value = ""; } }}/></label><label className="medicine-photo-button"><Icon name="file" size={18}/><span><strong>อัปโหลดไฟล์</strong><small>รูปภาพหรือ PDF</small></span><input type="file" accept="image/*,application/pdf" onChange={async (event) => { const input = event.currentTarget; const file = input.files?.[0]; if (!file) return; try { const attachment = await documentAttachment(file); setForm((current) => ({ ...current, attachments: [...current.attachments, attachment].slice(0, 3) })); } catch { setNotice(ui("ไฟล์ต้องมีขนาดไม่เกิน 1 MB","Files must be 1 MB or less."), "error"); } finally { input.value = ""; } }}/></label></>}</div></section>}
         {modal !== "category" && modal !== "purchase" && <label className="form-label">{recordKind === "note" ? ui("รายละเอียดเอกสาร", "Document details") : ui("หมายเหตุ", "Notes")} <span className="optional">{ui("ไม่บังคับ", "Optional")}</span><textarea rows={3} placeholder={ui("เพิ่มรายละเอียดที่อยากจำ...", "Add details...")} value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })}/></label>}
         <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => { setModal(null); setEditingEntry(null); }}>{ui("ยกเลิก", "Cancel")}</button><button type="submit" className="primary-button"><Icon name="check" size={17}/> {modal === "category" ? "สร้างหมวดหมู่" : modal === "renew" ? "บันทึกการซื้อเพิ่ม" : modal === "purchase" ? ui("บันทึกการซื้อ", "Save purchase") : modal === "edit" ? "บันทึกการแก้ไข" : "บันทึกข้อมูล"}</button></div>
         <p className="local-note"><Icon name="shield" size={14}/> {cloudEnabled ? ui("ข้อมูลจะบันทึกออนไลน์ในบ้านนี้", "Saved online to this household") : ui("ข้อมูลจะบันทึกในอุปกรณ์นี้", "Saved on this device")}</p>
