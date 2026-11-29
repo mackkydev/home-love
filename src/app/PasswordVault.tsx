@@ -15,6 +15,9 @@ type Session = Awaited<ReturnType<typeof unlockVault>>;
 const emptyRecord = { id: "", name: "", username: "", password: "", link: "" };
 const idleLimit = 2 * 60_000;
 const minimumPassphraseLength = 16;
+const subscribeMaskSupport = () => () => {};
+const readMaskSupport = () => CSS.supports("-webkit-text-security", "disc");
+const noMaskSupport = () => false;
 const emptyClipboardState: ClipboardState = { status: "idle", expiresAt: 0 };
 const subscribeClipboard = (listener: () => void) => passwordClipboard().subscribe(listener);
 const clipboardSnapshot = () => passwordClipboard().getState();
@@ -37,6 +40,7 @@ function PasswordField({ label, value, onChange, autoComplete, maxLength, showCo
 }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
+  const textMask = useSyncExternalStore(subscribeMaskSupport, readMaskSupport, noMaskSupport);
   if (!value && visible) setVisible(false);
   const count = showCount ? passphraseLength(value) : null;
   const toggleLabel = language === "en" ? (visible ? "Hide typed password" : "Show typed password") : (visible ? "ซ่อนรหัสที่พิมพ์" : "แสดงรหัสที่พิมพ์");
@@ -47,7 +51,7 @@ function PasswordField({ label, value, onChange, autoComplete, maxLength, showCo
       {count !== null && <span id={id + "-count"} className={`vault-password-count ${count >= minimumPassphraseLength ? "complete" : ""}`}>{count}/{minimumPassphraseLength}</span>}
     </div>
     <div className="vault-password-input">
-      <input id={id} type={visible && value ? "text" : "password"} required value={value} maxLength={maxLength} autoComplete={autoComplete}
+      <input id={id} type={textMask || visible && value ? "text" : "password"} style={{ WebkitTextSecurity: visible && value ? "none" : "disc" } as React.CSSProperties} data-lpignore="true" data-1p-ignore="true" required value={value} maxLength={maxLength} autoComplete="off" data-vault-purpose={autoComplete}
         autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby={showCount ? id + "-count" : undefined} onChange={(event) => onChange(event.target.value)}/>
       <button type="button" className="vault-password-toggle" aria-label={toggleLabel + " (" + label + ")"} aria-controls={id} disabled={!value}
         onClick={() => setVisible((current) => !current)}>
@@ -291,7 +295,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
   return <section className="feature-page vault-page">
     <header className="feature-heading">
       <div><h1>{title}</h1><p>{ui("เข้ารหัสและเก็บในเบราว์เซอร์นี้ · สำรองเป็นไฟล์เข้ารหัสได้", "Encrypted in this browser · Export an encrypted backup")}</p></div>
-      <div className="feature-actions">{(clipboardState.status === "copied" || clipboardState.status === "blocked") && <button type="button" className="secondary-button" onClick={() => void passwordClipboard().clear()}><Icon name="trash" size={16}/>{ui("ล้างคลิปบอร์ด", "Clear clipboard")}</button>}{session && <button type="button" className="secondary-button" onClick={lock}><Icon name="lock" size={16}/>{ui("ล็อกคลัง", "Lock vault")}</button>}</div>
+      <div className="feature-actions">{session && <button type="button" className="primary-button" disabled={busy} onClick={() => { setDraft(emptyRecord); setRevealed(null); setRemoveId(null); setError(""); }}><Icon name="plus" size={16}/>{ui("เพิ่ม", "Add")}</button>}{(clipboardState.status === "copied" || clipboardState.status === "blocked") && <button type="button" className="secondary-button" onClick={() => void passwordClipboard().clear()}><Icon name="trash" size={16}/>{ui("ล้างคลิปบอร์ด", "Clear clipboard")}</button>}{session && <button type="button" className="secondary-button" onClick={lock}><Icon name="lock" size={16}/>{ui("ล็อกคลัง", "Lock vault")}</button>}</div>
     </header>
     {error && <ErrorFeedback message={error}/>}
     {saved === undefined ? <p role="status">{ui("กำลังเปิดคลัง…", "Loading vault…")}</p> : !available ? <ErrorFeedback message={ui("ต้องเปิดผ่าน HTTPS และอนุญาตให้เบราว์เซอร์จัดเก็บข้อมูล", "Use HTTPS and allow browser storage to open the vault.")}/> : !session ? <section className="feature-card vault-lock-card">
@@ -359,3 +363,4 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
     </ConfirmDialog>}
   </section>;
 }
+

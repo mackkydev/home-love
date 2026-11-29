@@ -44,15 +44,15 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
       const request = ++sequence.value;
       const nextHint = capability();
       const nextPermission = "Notification" in window ? Notification.permission : "unsupported";
-      setHint(nextHint); setPermission(nextPermission); setPushReady(false);
-      if (nextHint || nextPermission !== "granted" || !userId || !cloud) return;
+      setHint(nextHint); setPermission(nextPermission);
+      if (nextHint || nextPermission !== "granted" || !userId || !cloud) { setPushReady(false); return; }
       try {
         const registration = await navigator.serviceWorker.getRegistration();
         const subscription = await registration?.pushManager.getSubscription();
-        if (!subscription) return;
+        if (!subscription) { if (active && request === sequence.value) setPushReady(false); return; }
         const { data, error } = await cloud.from("push_subscriptions").select("endpoint").eq("endpoint", subscription.endpoint).eq("user_id", userId).maybeSingle();
         if (active && request === sequence.value) setPushReady(!error && Boolean(data));
-      } catch { /* The enable button remains available to retry registration. */ }
+      } catch { if (active && request === sequence.value) setPushReady(false); }
     };
     const visible = () => { if (document.visibilityState === "visible" && !pending.current) void refresh(); };
     void refresh();
@@ -97,3 +97,4 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
   const clearDeviceState = () => { ++generation.current.value; setPushReady(false); };
   return { permission, hint, pushReady, busy, enablePush, clearDeviceState };
 }
+

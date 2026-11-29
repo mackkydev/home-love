@@ -29,6 +29,7 @@ export default function AppStartupGate({ children }: { children: React.ReactNode
   const [blockers, setBlockers] = useState<Set<string>>(() => new Set());
   const [entered, setEntered] = useState(false);
   const [showUpdate, setShowUpdate] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [deferred, setDeferred] = useState(false);
   const cycle = useRef<number | null>(null);
   const updates = useAppUpdates();
@@ -51,19 +52,24 @@ export default function AppStartupGate({ children }: { children: React.ReactNode
   }, []);
   const initialUpdate = !entered && updates.ready && !deferred;
   const loading = !minimumDone || !updates.checked || blockers.size > 0;
-  const visible = (!entered && loading) || blockers.size > 0 || initialUpdate || showUpdate || updates.updating;
+  const visible = (!entered && loading) || initialUpdate || showUpdate || updates.updating;
   useEffect(() => {
     if (visible || entered) return;
     const timer = setTimeout(() => setEntered(true), 0);
     return () => clearTimeout(timer);
   }, [visible, entered]);
-  const openUpdate = useCallback(() => setShowUpdate(true), []);
+  const checkUpdate = updates.check;
+  const openUpdate = useCallback(() => {
+    setShowUpdate(true); setCheckingUpdate(true);
+    void checkUpdate().finally(() => setCheckingUpdate(false));
+  }, [checkUpdate]);
   const context = useMemo(() => ({ setPending, setLanguage, updateReady: updates.ready, showingSplash: visible, openUpdate }), [setPending, updates.ready, visible, openUpdate]);
   const closeUpdate = () => { setDeferred(true); setShowUpdate(false); };
   return <Context.Provider value={context}>
     <div className="app-runtime" aria-hidden={visible || undefined} inert={visible || undefined}>{children}</div>
     {visible && <StartupSplash language={language} durationMs={STARTUP_DURATION_MS} startedAt={startedAt}
-      updating={updates.updating} updateReady={initialUpdate || showUpdate} updateError={(initialUpdate || showUpdate) && updates.error}
+      updating={updates.updating} updateReady={updates.ready} updateRequested={showUpdate} checkingUpdate={checkingUpdate} onCheckUpdate={openUpdate} updateError={(initialUpdate || showUpdate) && updates.error}
       onUpdate={() => updates.apply(startedAt || Date.now())} onContinue={closeUpdate}/>}
   </Context.Provider>;
 }
+

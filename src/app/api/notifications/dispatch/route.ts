@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { dispatchMemberPush } from "@/lib/member-push";
 import { dueFor, runConcurrent, type ReminderEntry } from "@/lib/notification-reminders";
 import { isInTrip, type CalendarInfo } from "@/lib/travel";
 import { readMedicineSettings, type MedicineSettings } from "@/lib/medicine-settings";
@@ -14,6 +15,9 @@ export async function POST(request: Request) {
   if (!url || !key || !publicKey || !privateKey) return Response.json({ error: "Push is not configured" }, { status: 503 });
   webpush.setVapidDetails("https://home-love-pi.vercel.app", publicKey, privateKey);
   const db = createClient(url, key, { auth: { persistSession: false } });
+  let memberPush;
+  try { memberPush = await dispatchMemberPush(db); }
+  catch { return Response.json({ error: "Could not dispatch member messages" }, { status: 502 }); }
   const [{ data: entries, error: entriesError }, { data: members, error: membersError }, { data: subscriptions, error: subscriptionsError }] = await Promise.all([
     db.from("entries").select("household_id,data"),
     db.rpc("active_notification_members"),
@@ -70,5 +74,6 @@ export async function POST(request: Request) {
     }
   }
   await runConcurrent(deliveries);
-  return Response.json({ sent, failed }, { status: failed ? 502 : 200 });
+  return Response.json({ sent: sent + memberPush.sent, failed: failed + memberPush.failed }, { status: failed || memberPush.failed ? 502 : 200 });
 }
+

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { STARTUP_DURATION_MS, UPDATE_RESUME_KEY, watchAppUpdates } from "@/lib/app-updates";
 
 export function useAppUpdates() {
@@ -54,5 +54,7 @@ export function useAppUpdates() {
     if (!watcher.current?.apply()) { setUpdating(false); setError(true); return; }
     applyTimeout.current = setTimeout(() => { watcher.current?.cancelApply(); setUpdating(false); setError(true); }, 15_000);
   };
-  return { ready, checked, updating, error, apply };
+  const check = useCallback(async () => { await watcher.current?.check(); }, []);
+  return { ready, checked, updating, error, apply, check };
 }
+

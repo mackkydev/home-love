@@ -27,6 +27,8 @@ const messages = {
   storage: ["พื้นที่จัดเก็บไม่เพียงพอ กรุณาลบไฟล์ที่ไม่ใช้แล้วลองใหม่", "Storage is full. Remove unused files and try again."],
   duplicate: ["มีรายการนี้แล้ว กรุณาตรวจสอบข้อมูลก่อนบันทึก", "This record already exists. Check the details before saving."],
   service: ["ระบบยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง", "The service is unavailable. Please try again later."],
+  noAdmin: ["ยังไม่มีผู้ดูแลที่รับข้อความได้ กรุณาลองใหม่ภายหลัง", "No administrator is available to receive messages. Please try again later."],
+  recipients: ["กรุณาเลือกผู้รับอย่างน้อยหนึ่งคน", "Choose at least one recipient."],
   generic: ["ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง", "Could not complete this action. Please try again."],
 } as const;
 type ErrorKey = keyof typeof messages;
@@ -47,6 +49,11 @@ export function localizeAppError(value: unknown, language: AppLanguage): string 
   if (codes[code]) return select(codes[code]);
   for (const [key, translations] of Object.entries(messages)) if (translations.some((message) => message === text)) return select(key as ErrorKey);
   const rules: [RegExp, ErrorKey][] = [
+    [/NO_ADMIN_AVAILABLE/i, "noAdmin"],
+    [/SELECT_RECIPIENTS/i, "recipients"],
+    [/MESSAGE_RATE_LIMIT/i, "rate"],
+    [/ADMIN_REQUIRED|CONTACT_ACCESS_DENIED/i, "access"],
+    [/ACCOUNT_DISABLED/i, "banned"],
     [/invalid pin|incorrect pin|wrong pin/i, "pin"],
     [/invalid login credentials|invalid credentials|incorrect email or password/i, "credentials"],
     [/passwords? (do not|don't) match|รหัสผ่าน.*ไม่ตรงกัน/i, "mismatch"],

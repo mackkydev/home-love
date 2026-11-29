@@ -63,3 +63,44 @@
 .clear-read-notifications { display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #fecdd3; border-radius: 12px; background: #fff1f2; color: #be123c; font: inherit; font-size: 12px; cursor: pointer; }
 .clear-read-notifications svg { flex-shrink: 0; }
 .clear-read-notifications:disabled { opacity: .5; cursor: default; }
+
+/* Keep mobile text metrics consistent without disabling pinch zoom. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+button, input, select, textarea { font-family: inherit; }
+.notification-action-row > button,
+.phone-notifications .notification-action-row > .primary-button { font-size: 12px; font-weight: 600; line-height: 1.45; }
+.has-category-add > span:nth-child(2) { flex: 1; min-width: 0; }
+.has-category-add > button { margin-left: auto; flex: none; font-size: 12px; padding: 8px 12px; }
+.feature-heading > div:first-child, .section-heading > div:first-child { min-width: 0; }
+.notification-banners { position: sticky; top: 0; z-index: 35; display: grid; gap: 8px; }
+.notification-banners:empty { display: none; }
+.push-permission-banner, .member-notice-banner { display: flex; gap: 10px; align-items: center; padding: 12px; border: 1px solid color-mix(in srgb,var(--blue) 24%,var(--line,#ddd)); border-radius: 14px; background: var(--surface,#fff); color: var(--ink,#23304a); box-shadow: 0 5px 20px #17244312; margin-bottom: 12px; }
+.push-permission-banner > svg, .member-notice-banner > svg { flex: none; color: var(--blue); }
+.push-permission-banner > div, .member-notice-banner > div { flex: 1; min-width: 0; }
+.push-permission-banner strong, .member-notice-banner strong { font-size: 13px; }
+.push-permission-banner p, .member-notice-banner p { font-size: 12px; line-height: 1.6; margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 7em; overflow-y: auto; }
+.member-notice-banner small { font-size: 11px; opacity: .7; }
+.push-permission-banner .primary-button, .member-notice-banner .primary-button { flex: none; font-size: 12px; padding: 9px 12px; min-height: 40px; white-space: normal; max-width: 130px; }
+.contact-modal { width: min(680px,94vw); max-height: 85dvh; overflow-y: auto; background: var(--surface,#fff); color: var(--ink,#23304a); border-radius: 18px; padding: 20px; }
+.contact-thread-list { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; margin-bottom: 14px; }
+.contact-thread-list > button { text-align: left; border: 1px solid var(--line,#ddd); border-radius: 10px; background: var(--surface,#fff); color: inherit; padding: 10px; overflow-wrap: anywhere; }
+.contact-thread-list > button.selected { border-color: var(--blue); }
+.contact-thread-list small { display: block; margin-top: 4px; opacity: .7; }
+.contact-conversation { display: grid; gap: 8px; max-height: 40dvh; overflow-y: auto; margin-bottom: 16px; }
+.contact-conversation article { padding: 12px; border-radius: 12px; background: color-mix(in srgb,var(--blue) 5%,var(--surface,#fff)); }
+.contact-conversation article.is-self { background: color-mix(in srgb,var(--blue) 12%,var(--surface,#fff)); }
+.contact-conversation p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.contact-conversation small { font-size: 11px; opacity: .7; }
+.contact-panel form, .admin-bulk-actions > form { display: grid; gap: 12px; }
+.admin-bulk-actions { max-width: 800px; }
+.admin-bulk-actions .form-label { margin-bottom: 12px; }
+.bulk-recipient-list { display: grid; gap: 8px; max-height: 280px; overflow-y: auto; padding: 10px; border: 1px solid var(--line,#ddd); border-radius: 10px; }
+.bulk-recipient-list label { display: flex; align-items: center; gap: 9px; font-size: 13px; overflow-wrap: anywhere; }
+.bulk-recipient-list input { width: 18px; height: 18px; flex: none; accent-color: var(--blue); }
+@media(max-width: 600px) {
+  .push-permission-banner, .member-notice-banner { gap: 7px; padding: 10px; }
+  .push-permission-banner > svg, .member-notice-banner > svg { display: none; }
+  .push-permission-banner .primary-button, .member-notice-banner .primary-button { max-width: 95px; padding: 8px; }
+  .feature-heading, .section-heading { gap: 10px; }
+  .feature-heading .primary-button { flex: none; font-size: 12px; padding: 9px 12px; }
+}

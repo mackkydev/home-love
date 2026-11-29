@@ -98,7 +98,7 @@ function appFiles(directory='src/app') {
 
 test('every app screen is audited: result messages and alerts cannot remain embedded below forms', () => {
   const violations=[];
-  const persistentStatusFiles=new Set(['src/app/AccountAccessGate.tsx','src/app/AdminPanel.tsx','src/app/CloudAuth.tsx','src/app/layout.tsx','src/app/page.tsx','src/app/PasswordVault.tsx','src/app/PinPad.tsx','src/app/PinSettings.tsx','src/app/StartupSplash.tsx']);
+  const persistentStatusFiles=new Set(['src/app/AccountAccessGate.tsx','src/app/AdminPanel.tsx','src/app/CloudAuth.tsx','src/app/layout.tsx','src/app/page.tsx','src/app/PasswordVault.tsx','src/app/PinPad.tsx','src/app/PinSettings.tsx','src/app/StartupSplash.tsx','src/app/PushPermissionBanner.tsx','src/app/MemberNoticeBanner.tsx']);
   for(const path of appFiles()) {
     const text=read(path), source=ts.createSourceFile(path,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
     if(/cloud-auth-success|admin-success|vault-clipboard-status|app-update-tab|setPhotoMessage|setPasswordMessage|setProfileNameMessage|setCopied/.test(text)) violations.push(path+': legacy inline feedback');
@@ -131,3 +131,4 @@ test('every app screen is audited: result messages and alerts cannot remain embe
   }
   assert.deepEqual(violations,[]);
 });
+
