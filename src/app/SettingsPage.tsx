@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 import Icon from "./Icon";
 import PasswordInput from "./PasswordInput";
 import ConfirmationPopup from "./ConfirmationPopup";
@@ -132,18 +133,19 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
       setPhotoMessage(en ? "Profile photo updated." : "เปลี่ยนรูปโปรไฟล์แล้ว");
       notify(en ? "Profile photo updated" : "เปลี่ยนรูปโปรไฟล์แล้ว", "success");
     } catch (cause) {
-      setPhotoMessage(cause instanceof Error ? cause.message : (en ? "Could not update photo." : "เปลี่ยนรูปไม่สำเร็จ"));
+      setPhotoMessage(""); notify(cause, "error");
     } finally { setPhotoBusy(false); }
   };
 
   const changePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (newPassword !== confirmPassword) { setPasswordMessage(en ? "Passwords do not match." : "รหัสผ่านทั้งสองช่องไม่ตรงกัน"); return; }
+    if (newPassword !== confirmPassword) { setPasswordMessage(""); notify(en ? "Passwords do not match." : "รหัสผ่านทั้งสองช่องไม่ตรงกัน", "error"); return; }
     if (!cloud) return;
     setPasswordBusy(true);
     const { error: authError } = await cloud.auth.updateUser({ password: newPassword });
     setPasswordBusy(false);
-    setPasswordMessage(authError ? authError.message : (en ? "Password saved." : "บันทึกรหัสผ่านแล้ว"));
+    setPasswordMessage(authError ? "" : (en ? "Password saved." : "บันทึกรหัสผ่านแล้ว"));
+    if (authError) notify(authError, "error");
     if (!authError) { setNewPassword(""); setConfirmPassword(""); notify(en ? "Password saved" : "บันทึกรหัสผ่านแล้ว", "success"); }
   };
 
@@ -164,7 +166,7 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
     </div>}
     {section === "account" && <div className="settings-sections">
       <section className="settings-card"><h2>{en ? "Account email" : "อีเมลบัญชี"}</h2><p>{en ? "The email currently used to sign in." : "อีเมลที่ใช้เข้าสู่ระบบในปัจจุบัน"}</p><input className="settings-account-email" type="email" value={userEmail} readOnly aria-label={en ? "Account email" : "อีเมลบัญชี"}/></section>
-      <section className="settings-card"><h2>{en ? "Display name" : "ชื่อที่แสดง"}</h2><p>{en ? "Shown in your greeting and family profile." : "แสดงบนหน้าแรกและข้อมูลสมาชิกในบ้าน"}</p><form className="household-join-form" onSubmit={(event) => { event.preventDefault(); setProfileNameBusy(true); void onDisplayNameChange(profileName.trim()).then((saved) => { setProfileNameMessage(saved ? (en ? "Name saved" : "บันทึกชื่อแล้ว") : (en ? "Could not save name" : "บันทึกชื่อไม่สำเร็จ")); if (saved) notify(en ? "Name saved" : "บันทึกชื่อแล้ว", "success"); }).finally(() => setProfileNameBusy(false)); }}><input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={60} required/><button type="submit" className="primary-button" disabled={profileNameBusy || !profileName.trim()}>{en ? "Save" : "บันทึก"}</button></form>{profileNameMessage && <p role="status">{profileNameMessage}</p>}</section>
+      <section className="settings-card"><h2>{en ? "Display name" : "ชื่อที่แสดง"}</h2><p>{en ? "Shown in your greeting and family profile." : "แสดงบนหน้าแรกและข้อมูลสมาชิกในบ้าน"}</p><form className="household-join-form" onSubmit={(event) => { event.preventDefault(); setProfileNameBusy(true); void onDisplayNameChange(profileName.trim()).then((saved) => { setProfileNameMessage(saved ? (en ? "Name saved" : "บันทึกชื่อแล้ว") : ""); if (!saved) notify(en ? "Could not save name" : "บันทึกชื่อไม่สำเร็จ", "error"); if (saved) notify(en ? "Name saved" : "บันทึกชื่อแล้ว", "success"); }).finally(() => setProfileNameBusy(false)); }}><input value={profileName} onChange={(event) => setProfileName(event.target.value)} maxLength={60} required/><button type="submit" className="primary-button" disabled={profileNameBusy || !profileName.trim()}>{en ? "Save" : "บันทึก"}</button></form>{profileNameMessage && <p role="status">{profileNameMessage}</p>}</section>
       <section className="settings-card"><h2>{en ? "Profile photo" : "รูปโปรไฟล์"}</h2><div className="settings-profile-photo"><span className="settings-avatar">{profilePhotoUrl ? <img src={profilePhotoUrl} alt={en ? "Profile" : "รูปโปรไฟล์"}/> : "ค"}</span><div><strong>{en ? "Your photo" : "รูปของคุณ"}</strong><p>{en ? "Photos are cropped and reduced to under 1 MB." : "รูปจะถูกตัดและย่อให้น้อยกว่า 1 MB"}</p></div></div><div className="settings-button-row"><button type="button" className="secondary-button" disabled={photoBusy} onClick={() => { onMediaPickerStart(); galleryRef.current?.click(); }}>{en ? "Choose photo" : "เลือกรูป"}</button><button type="button" className="secondary-button" disabled={photoBusy} onClick={() => { onMediaPickerStart(); cameraRef.current?.click(); }}>{en ? "Take photo" : "ถ่ายรูป"}</button></div><input ref={galleryRef} className="visually-hidden" type="file" accept="image/*" onChange={(event) => void photoChanged(event)}/><input ref={cameraRef} className="visually-hidden" type="file" accept="image/*" capture="user" onChange={(event) => void photoChanged(event)}/>{photoMessage && <p role="status">{photoMessage}</p>}</section>
       <section className="settings-card"><h2>{en ? "Set or change password" : "ตั้งหรือเปลี่ยนรหัสผ่าน"}</h2><p>{en ? "Use this password to sign in with email." : "ใช้รหัสผ่านนี้เพื่อเข้าสู่ระบบด้วยอีเมล"}</p><form className="household-password-form" onSubmit={(event) => void changePassword(event)}><PasswordInput language={language} minLength={8} required autoComplete="new-password" placeholder={en ? "New password (8+ characters)" : "รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)"} value={newPassword} onChange={(event) => setNewPassword(event.target.value)}/><PasswordInput language={language} minLength={8} required autoComplete="new-password" placeholder={en ? "Confirm password" : "ยืนยันรหัสผ่าน"} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}/><button type="submit" className="primary-button" disabled={passwordBusy}>{en ? "Save password" : "บันทึกรหัสผ่าน"}</button></form>{passwordMessage && <p role="status">{passwordMessage}</p>}</section>
     </div>}
@@ -176,7 +178,7 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
 
       <section className="settings-card">
         <h2>{en ? "Your homes" : "บ้านที่เป็นสมาชิก"}</h2>
-        {error && <p className="household-panel-error" role="alert">{error}</p>}
+        {error && <ErrorFeedback message={error}/>}
         <div className="household-list">{houses.map((house) => {
           const canRename = house.role === "owner" || house.role === "admin";
           const duplicateName = houses.some((other) => other.id !== house.id && other.name === house.name);
@@ -190,7 +192,7 @@ export default function SettingsPage({ houses, activeId, defaultHouseholdId, inv
         })}</div>
       </section>
       <section className="settings-card"><div className="household-people-heading"><div><h2>{en ? "Family members" : "สมาชิกในบ้าน"}</h2><p>{active?.name}</p></div><button type="button" className="secondary-button" disabled={peopleBusy} onClick={() => setPeopleRevision((revision) => revision + 1)}>{en ? "Refresh" : "รีเฟรช"}</button></div>
-        {peopleError && <p className="household-panel-error" role="alert">{peopleError}</p>}
+        {peopleError && <ErrorFeedback message={peopleError}/>}
         {peopleBusy && !people.length && <p>{en ? "Loading members..." : "กำลังโหลดสมาชิก..."}</p>}
         <div className="household-people-list">{people.map((person) => <div className="household-person" key={person.user_id}><span className="household-person-avatar">{(person.display_name || person.email || "?").slice(0, 1).toUpperCase()}</span><div className="household-person-copy"><strong>{person.display_name || person.email}</strong><small>{person.email}{person.user_id === userId ? (en ? " · You" : " · คุณ") : ""}</small></div><span className="household-person-role">{person.role === "owner" ? (en ? "Owner" : "เจ้าบ้าน") : person.role === "admin" ? (en ? "Admin" : "ผู้ดูแล") : (en ? "Member" : "สมาชิก")}</span>{active?.role === "owner" && person.role !== "owner" && person.user_id !== userId && <div className="household-person-actions"><select aria-label={en ? `Role for ${person.display_name}` : `บทบาทของ ${person.display_name}`} value={person.role} disabled={peopleBusy} onChange={(event) => setPendingMemberAction({ person, role: event.target.value as "admin" | "member" })}><option value="member">{en ? "Member" : "สมาชิก"}</option><option value="admin">{en ? "Admin" : "ผู้ดูแล"}</option></select><button type="button" className="household-person-remove" disabled={peopleBusy} onClick={() => setPendingMemberAction({ person, role: "remove" })}>{en ? "Remove" : "นำออก"}</button></div>}</div>)}</div>
       </section>

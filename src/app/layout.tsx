@@ -25,6 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="th" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: `try {
         const root = document.documentElement;
+        root.lang = localStorage.getItem('baanjai-language') === 'en' ? 'en' : 'th';
         const savedTheme = localStorage.getItem('baanjai-theme');
         root.dataset.theme = savedTheme === 'dark' || (savedTheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
         const accent = localStorage.getItem('baanjai-accent');

@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createVault, maxVaultFileBytes, maxVaultLogoBytes, readVaultFile, sealVault, unlockVault, type VaultRecord } from "@/lib/password-vault";
@@ -281,7 +282,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
       <div><h1>{title}</h1><p>{ui("เข้ารหัสและเก็บในเบราว์เซอร์นี้ · สำรองเป็นไฟล์เข้ารหัสได้", "Encrypted in this browser · Export an encrypted backup")}</p></div>
       {session && <button type="button" className="secondary-button" onClick={lock}><Icon name="lock" size={16}/>{ui("ล็อกคลัง", "Lock vault")}</button>}
     </header>
-    {error && <p className="feature-error" role="alert">{error}</p>}
+    {error && <ErrorFeedback message={error}/>}
     {clipboardState.status !== "idle" && <div className="vault-clipboard-status" role="status">
       <span>{clipboardState.status === "copied" ? ui("คัดลอกแล้ว · จะพยายามล้างคลิปบอร์ดใน 1 นาที", "Copied · will attempt to clear the clipboard in 1 minute")
         : clipboardState.status === "cleared" ? ui("ล้างคลิปบอร์ดแล้ว", "Clipboard cleared")
@@ -290,7 +291,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
         : ui("ครบ 1 นาทีแล้ว แต่เบราว์เซอร์ไม่อนุญาตให้ล้างอัตโนมัติ กรุณากดล้างคลิปบอร์ด", "One minute elapsed, but automatic clearing was blocked. Clear the clipboard manually.")}</span>
       {(clipboardState.status === "copied" || clipboardState.status === "blocked") && <button type="button" className="secondary-button" onClick={() => void passwordClipboard().clear()}><Icon name="trash" size={16}/>{ui("ล้างคลิปบอร์ด", "Clear clipboard")}</button>}
     </div>}
-    {saved === undefined ? <p role="status">{ui("กำลังเปิดคลัง…", "Loading vault…")}</p> : !available ? <p role="alert">{ui("ต้องเปิดผ่าน HTTPS และอนุญาตให้เบราว์เซอร์จัดเก็บข้อมูล", "Use HTTPS and allow browser storage to open the vault.")}</p> : !session ? <section className="feature-card vault-lock-card">
+    {saved === undefined ? <p role="status">{ui("กำลังเปิดคลัง…", "Loading vault…")}</p> : !available ? <ErrorFeedback message={ui("ต้องเปิดผ่าน HTTPS และอนุญาตให้เบราว์เซอร์จัดเก็บข้อมูล", "Use HTTPS and allow browser storage to open the vault.")}/> : !session ? <section className="feature-card vault-lock-card">
       <h2>{backup ? ui("กู้คืนจากไฟล์เข้ารหัส", "Restore an encrypted file") : creating ? ui("ตั้งรหัสหลัก", "Set a master passphrase") : ui("ปลดล็อกคลัง", "Unlock the vault")}</h2>
       <p>{creating ? ui("ตั้งข้อความสำหรับเข้าดูรหัสในคลังอย่างน้อย 16 ตัวอักษร ใช้ภาษาไทย ภาษาอังกฤษ ตัวเลข และเว้นวรรคได้ ถ้าลืมรหัสหลักจะเปิดไฟล์สำรองไม่ได้", "Set a master password of at least 16 characters to open your vault. You can use Thai or English letters, numbers, and spaces. You need it to open your backup.") : ui("คลังจะล็อกเมื่อสลับออกจากแอปหรือไม่มีการใช้งาน 2 นาที", "The vault locks when you leave the app or after two minutes of inactivity.")}</p>
       {backup && saved && <p className="feature-warning">{ui("เมื่อปลดล็อกสำเร็จ ไฟล์ที่เลือกจะแทนที่คลังในเบราว์เซอร์นี้", "A successful unlock will replace the vault in this browser with the selected backup.")}</p>}
@@ -351,7 +352,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
       <button type="button" className="secondary-button" disabled={busy} onClick={download}><Icon name="download" size={16}/>{ui("สำรองคลังเดิมก่อน", "Back up the old vault first")}</button>
       <PasswordField label={ui("รหัสหลักใหม่", "New master password")} value={resetPassphrase} onChange={setResetPassphrase} autoComplete="new-password" maxLength={1024} showCount language={language}/>
       <PasswordField label={ui("ยืนยันรหัสหลักใหม่", "Confirm new master password")} value={resetConfirmation} onChange={setResetConfirmation} autoComplete="new-password" maxLength={1024} showCount language={language}/>
-      {resetError && <p className="feature-error" role="alert">{resetError}</p>}
+      {resetError && <ErrorFeedback message={resetError}/>}
     </ConfirmDialog>}
   </section>;
 }

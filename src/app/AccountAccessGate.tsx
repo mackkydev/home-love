@@ -3,7 +3,10 @@ import { useStartupLoading } from "./AppStartupGate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cloud, cloudEnabled, getMyAccess } from "@/lib/cloud";
 import { usageError } from "@/lib/usage-limits";
+import ErrorFeedback from "./ErrorFeedback";
+import { useAppLanguage } from "./ToastProvider";
 export default function AccountAccessGate({children}:{children:React.ReactNode}) {
+ const en = useAppLanguage() === "en";
  const [state,setState]=useState<"checking"|"ready"|"disabled"|"error">(cloudEnabled?"checking":"ready");
  const [message,setMessage]=useState("");
  const sequence=useRef(0);
@@ -31,5 +34,5 @@ export default function AccountAccessGate({children}:{children:React.ReactNode})
  useStartupLoading(state === "checking");
  if(state==="ready")return children;
   if(state==="checking")return null;
-  return <section className="account-disabled" role="status"><h1>{state==="disabled"?"บัญชีถูกปิดการใช้งาน":"ตรวจสอบสิทธิ์ไม่สำเร็จ"}</h1>{message&&<p>{message}</p>}<div className="feature-actions"><button type="button" className="primary-button" onClick={()=>void check()}>ตรวจสอบอีกครั้ง</button><button type="button" className="secondary-button" onClick={()=>void cloud?.auth.signOut()}>ออกจากระบบ</button></div></section>;
+  return <section className="account-disabled" role="status"><h1>{state==="disabled"?(en?"Account disabled":"บัญชีถูกปิดการใช้งาน"):(en?"Could not verify access":"ตรวจสอบสิทธิ์ไม่สำเร็จ")}</h1>{message&&<ErrorFeedback message={message}/>}<div className="feature-actions"><button type="button" className="primary-button" onClick={()=>void check()}>{en?"Try again":"ตรวจสอบอีกครั้ง"}</button><button type="button" className="secondary-button" onClick={()=>void cloud?.auth.signOut()}>{en?"Sign out":"ออกจากระบบ"}</button></div></section>;
 }

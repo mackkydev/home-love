@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { cloud, hasDevicePin, setDevicePin, verifyDevicePin } from "@/lib/cloud";
@@ -56,7 +57,7 @@ function PinSetupDialog({ exists, mode, language, onSave, onEnable, onClose }: {
       <p className="pin-setup-description">{stage === "confirm" ? (en ? "Enter the same six digits again." : "กดรหัส 6 หลักเดิมอีกครั้ง") : stage === "current" || stage === "enable" ? (en ? "Use the six-digit PIN for this account." : "ใช้รหัส PIN 6 หลักของบัญชีนี้") : (en ? "Choose a six-digit code for opening the app." : "เลือกรหัสตัวเลข 6 หลักสำหรับเข้าแอป")}</p>
       {!exists && stage === "new" && <label className="form-label pin-account-password">{en ? "Account password" : "รหัสผ่านบัญชี"}<PasswordInput language={language} minLength={8} required autoComplete="current-password" value={password} disabled={busy} onChange={(event) => setPassword(event.target.value)}/><small>{en ? "Confirm your identity before creating a PIN." : "ยืนยันตัวตนก่อนตั้ง PIN ครั้งแรก"}</small></label>}
       <PinPad key={stage} value={value} onChange={changePin} label={en ? "Six-digit PIN" : "PIN 6 หลัก"} language={language} disabled={busy} autoFocus/>
-      {error && <p className="form-field-error pin-error" role="alert">{error}</p>}
+      {error && <ErrorFeedback message={error}/>}
       <button type="submit" className="primary-button pin-primary-action" disabled={busy || !isCompletePin(value) || (!exists && stage === "new" && !password)}><Icon name={stage === "confirm" ? "check" : "arrow"} size={17}/>{busy ? (en ? "Saving…" : "กำลังดำเนินการ…") : stage === "confirm" ? (en ? "Save PIN" : "ตั้ง PIN") : stage === "enable" ? (en ? "Enable PIN" : "เปิดใช้งาน PIN") : (en ? "Continue" : "ถัดไป")}</button>
       {(stage === "confirm" || stage === "new" && exists) && <button type="button" className="text-button pin-step-back" disabled={busy} onClick={() => { setError(""); setStage(stage === "confirm" ? "new" : "current"); }}>{en ? "Back" : "ย้อนกลับ"}</button>}
     </form>
@@ -112,7 +113,7 @@ export default function PinSettings({ userId, language }: { userId: string; lang
   };
   return <div className="settings-sections">
     <section className="settings-card"><h2>{en ? "Ask for PIN when opening the app" : "ถาม PIN เมื่อเปิดแอป"}</h2><p>{en ? "This setting applies to this signed-in device." : "ตั้งค่าสำหรับอุปกรณ์นี้ที่เข้าสู่ระบบแล้ว"}</p><div className="settings-toggle-row"><span>{enabled ? (en ? "On" : "เปิดอยู่") : (en ? "Off" : "ปิดอยู่")}</span><button type="button" className={`settings-switch ${enabled ? "on" : ""}`} role="switch" aria-checked={enabled} aria-label={en ? "Ask for PIN when opening the app" : "ถาม PIN เมื่อเปิดแอป"} disabled={exists === null} onClick={toggle}><i/></button></div></section>
-    <section className="settings-card"><h2>{exists ? (en ? "Change PIN" : "เปลี่ยน PIN") : (en ? "Set PIN" : "ตั้ง PIN")}</h2><p>{en ? "Use the number pad to choose and confirm six digits." : "ใช้แป้นตัวเลขเลือกและยืนยันรหัส 6 หลัก"}</p>{error && <p className="form-field-error" role="alert">{error}</p>}{exists === null ? error ? <button type="button" className="secondary-button" onClick={() => { setError(""); setRevision((value) => value + 1); }}>{en ? "Try again" : "ลองอีกครั้ง"}</button> : <p role="status">{en ? "Loading…" : "กำลังโหลด…"}</p> : <button type="button" className="primary-button" onClick={() => setDialog("setup")}><Icon name="lock" size={17}/>{exists ? (en ? "Change PIN" : "เปลี่ยน PIN") : (en ? "Set PIN" : "ตั้ง PIN")}</button>}</section>
+    <section className="settings-card"><h2>{exists ? (en ? "Change PIN" : "เปลี่ยน PIN") : (en ? "Set PIN" : "ตั้ง PIN")}</h2><p>{en ? "Use the number pad to choose and confirm six digits." : "ใช้แป้นตัวเลขเลือกและยืนยันรหัส 6 หลัก"}</p>{error && <ErrorFeedback message={error}/>}{exists === null ? error ? <button type="button" className="secondary-button" onClick={() => { setError(""); setRevision((value) => value + 1); }}>{en ? "Try again" : "ลองอีกครั้ง"}</button> : <p role="status">{en ? "Loading…" : "กำลังโหลด…"}</p> : <button type="button" className="primary-button" onClick={() => setDialog("setup")}><Icon name="lock" size={17}/>{exists ? (en ? "Change PIN" : "เปลี่ยน PIN") : (en ? "Set PIN" : "ตั้ง PIN")}</button>}</section>
     {dialog && exists !== null && <PinSetupDialog exists={exists} mode={dialog} language={language} onSave={save} onEnable={enable} onClose={() => setDialog(null)}/>}
   </div>;
 }

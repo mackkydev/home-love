@@ -28,7 +28,7 @@ async function workerReady() {
   } finally { clearTimeout(timer); }
 }
 
-export function usePhoneNotifications(userId: string, ready: boolean, en: boolean, notify: (message: string) => void) {
+export function usePhoneNotifications(userId: string, ready: boolean, en: boolean, notify: (message: string, kind?: import("@/lib/app-errors").ToastKind) => void) {
   const [permission, setPermission] = useState<PhonePermission>("default");
   const [hint, setHint] = useState<PhoneHint>("");
   const [pushReady, setPushReady] = useState(false);
@@ -67,7 +67,7 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
     const nextHint = capability();
     setHint(nextHint);
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-    const fail = (text: string) => { setMessage(text); notify(text); };
+    const fail = (text: string) => { setMessage(""); notify(text, "error"); };
     if (nextHint === "ios-install") { fail(en ? "On iPhone, add this app to the Home Screen in Safari, open its icon, then enable notifications." : "บน iPhone ให้เปิดผ่าน Safari เลือกแชร์ > เพิ่มไปยังหน้าจอโฮม แล้วเปิดจากไอคอนแอปก่อนกดยินยอม"); return; }
     if (nextHint) { fail(en ? "This device does not support Web Push. Please update your browser or iOS." : "อุปกรณ์นี้ยังไม่รองรับเว็บพุช กรุณาอัปเดตเบราว์เซอร์หรือ iOS"); return; }
     if (!cloud || !userId) { fail(en ? "Sign in before enabling notifications." : "กรุณาเข้าสู่ระบบก่อนเปิดการแจ้งเตือน"); return; }

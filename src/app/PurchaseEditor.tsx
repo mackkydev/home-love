@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { Purchase } from "@/lib/purchases";
@@ -30,7 +31,7 @@ export default function PurchaseEditor({ purchase, name, stores, language, onSav
       <datalist id={storesId}>{stores.map((name) => <option value={name} key={name}/>)}</datalist>
       <label className="form-label">{en ? "Total purchase price (THB)" : "ราคารวมครั้งนี้ (บาท)"}<input type="number" min="0" step="0.01" required value={price} onChange={(event) => setPrice(event.target.value)}/></label>
       <p className="purchase-edit-hint">{en ? "Changes apply to this purchase. Stock remains the same." : "แก้ไขร้านและราคาเฉพาะครั้งนี้ จำนวนคงเหลือเท่าเดิม"}</p>
-      {error && <p className="form-field-error" role="alert">{error}</p>}
+      {error && <ErrorFeedback message={error}/>}
       <div className="modal-actions"><button type="button" className="secondary-button" onClick={onCancel}><Icon name="close" size={16}/>{en ? "Cancel" : "ยกเลิก"}</button><button type="submit" className="primary-button"><Icon name="check" size={16}/>{en ? "Save changes" : "บันทึกการแก้ไข"}</button></div>
     </form>
   </dialog>;

@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 import Icon from "./Icon";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -48,7 +49,7 @@ function SignupSettings({ language }: { language: "th" | "en" }) {
     <section className="admin-signup-settings">
       <div className="admin-setting-card"><div className="admin-setting-copy"><strong>{en ? "Allow new registrations" : "เปิดรับสมัครสมาชิกใหม่"}</strong><p>{en ? "Turn this off to prevent new accounts from being created. Existing members can still sign in." : "ปิดเพื่อหยุดการสร้างบัญชีใหม่ สมาชิกเดิมยังเข้าสู่ระบบได้ตามปกติ"}</p><span className={`admin-status ${open ? "is-open" : "is-closed"}`}>{open === null ? (en ? "Loading…" : "กำลังโหลด…") : open ? (en ? "Registration open" : "เปิดรับสมัคร") : (en ? "Registration closed" : "ปิดรับสมัคร")}</span></div><button type="button" role="switch" aria-label={en ? "Allow new registrations" : "เปิดรับสมัครสมาชิกใหม่"} aria-checked={open === true} disabled={open === null || busy} className={`admin-switch ${open ? "on" : ""}`} onClick={() => void changeSignup()}><span/></button></div>
       <div className="admin-methods-card"><strong>{en ? "Registration options" : "วิธีสมัครสมาชิก"}</strong><p>{en ? "Choose which registration buttons new members see." : "เลือกปุ่มสมัครที่สมาชิกใหม่จะเห็น"}</p><div className="admin-methods-options">{(["both", "password", "email_link"] as const).map((option) => <button key={option} type="button" aria-pressed={methods === option} className={methods === option ? "selected" : ""} disabled={methods === null || busy} onClick={() => void changeMethods(option)}>{option === "both" ? (en ? "Both" : "ทั้งสองแบบ") : option === "password" ? (en ? "Password only" : "รหัสผ่านเท่านั้น") : (en ? "Email link only" : "ลิงก์อีเมลเท่านั้น")}</button>)}</div></div>
-      {error && <p className="household-panel-error" role="alert">{error}</p>}
+      {error && <ErrorFeedback message={error}/>}
       <p className="admin-panel-note">{en ? "The Supabase Before User Created hook must be enabled for this setting to block direct API registrations." : "ต้องเปิด Before User Created hook ใน Supabase เพื่อให้การปิดรับสมัครมีผลกับการเรียก API โดยตรงด้วย"}</p>
     </section>
   </div>;
@@ -119,7 +120,7 @@ function HouseEditor({ house, busy, onSave, onMember, onCleanup }: {
    <form className="admin-member-add" onSubmit={(e) => {e.preventDefault();void findUser();}}>
     <label className="form-label">ค้นหาผู้ใช้เพื่อเพิ่มสมาชิก<input value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} placeholder="อีเมลหรือชื่อ"/></label><button type="submit" className="secondary-button" disabled={busy || searching}>{searching ? "กำลังค้นหา…" : "ค้นหา"}</button>
    </form>
-   {memberError && <p role="alert">{memberError}</p>}
+   {memberError && <ErrorFeedback message={memberError}/>}
    {candidates.length>0 && <div className="admin-member-row"><select aria-label="เลือกผู้ใช้" value={memberId} onChange={(e) => setMemberId(e.target.value)}><option value="">เลือกผู้ใช้</option>{candidates.filter(u=>!house.members.some(m=>m.user_id===u.id)).map(u=><option value={u.id} key={u.id}>{u.email}</option>)}</select><select aria-label="สิทธิ์สมาชิกใหม่" value={memberRole} onChange={(e)=>setMemberRole(e.target.value)}><option value="member">สมาชิก</option><option value="admin">ผู้ดูแลบ้าน</option><option value="owner">เจ้าของ</option></select><button type="button" className="secondary-button" disabled={busy || !memberId} onClick={()=>onMember(memberId,memberRole)}>เพิ่มสมาชิก</button></div>}
   </section>
   <section className="admin-member-section"><h3>ดูแลพื้นที่จัดเก็บ</h3><p className="admin-help">ลบเฉพาะไฟล์ที่ไม่มีรายการใช้งานและอัปโหลดค้างเกิน 24 ชั่วโมง รูปที่ใช้อยู่จะไม่ถูกลบ</p><button type="button" className="secondary-button" disabled={busy} onClick={onCleanup}>คืนพื้นที่จากไฟล์ค้าง</button></section>
@@ -161,7 +162,7 @@ export default function AdminPanel({ language, onClose }: { language: "th" | "en
    <nav className="admin-console-tabs" aria-label="เมนูผู้ดูแล">{([["users","ผู้ใช้"],["houses","บ้านและโควตา"],["signup","การสมัครสมาชิก"],["audit","ประวัติแอดมิน"]] as const).map(([id,label])=><button type="button" key={id} className={tab===id?"selected":""} aria-pressed={tab===id} onClick={()=>switchTab(id)}>{label}</button>)}</nav>
    <div className="admin-console-body" ref={bodyRef}>
     {editing && <button type="button" className="admin-detail-back secondary-button" onClick={()=>{setSelectedUser(null);setSelectedHouse(null);setNotice("");showDetail();}}><Icon name="back" size={17}/>{language === "en" ? "Back to list" : "กลับไปรายชื่อ"}</button>}
-    {error&&<p className="household-panel-error" role="alert">{error}</p>}{notice&&<p className="admin-success" role="status">{notice}</p>}
+    {error&&<ErrorFeedback message={error}/>}{notice&&<p className="admin-success" role="status">{notice}</p>}
     {tab==="signup"?<SignupSettings language={language}/>:tab==="audit"?<section>{loading?<p role="status">กำลังโหลด…</p>:audit.length?audit.map(row=><article key={row.id} className="admin-audit-row"><strong>{row.action}</strong><span>{row.actor_email} · {new Date(row.created_at).toLocaleString("th-TH",{timeZone:"Asia/Bangkok"})}</span><small>{JSON.stringify(row.details)}</small></article>):<p>ยังไม่มีประวัติ</p>}</section>:<>
      {filterUser&&<div className="admin-filter-note"><span>บ้านของ {filterUser.email}</span><button type="button" className="text-button" onClick={()=>{setFilterUser(null);setPage(0);setSelectedHouse(null);}}>ดูทุกบ้าน</button></div>}
      <form className="admin-search" onSubmit={e=>{e.preventDefault();setLoading(true);setPage(0);setQuery(search.trim());reload();}}><input aria-label="ค้นหา" placeholder={tab==="users"?"ค้นหาชื่อหรืออีเมล":"ค้นหาชื่อบ้าน"} value={search} onChange={e=>setSearch(e.target.value)}/><button type="submit" className="secondary-button" disabled={busy}>ค้นหา</button></form>

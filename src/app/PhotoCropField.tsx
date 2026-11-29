@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -56,7 +57,7 @@ function PhotoCropDialog({ source, aspect, maxWidth, maxBytes, language, onSave,
     <section className="feature-card photo-crop-card">
       <h2 id={title}>{en ? "Position the photo" : "จัดตำแหน่งรูป"}</h2>
       <p id={instructions}>{en ? "Drag the photo inside the frame, or use the arrow keys." : "ลากรูปในกรอบให้ได้ตำแหน่งที่ต้องการ หรือใช้ปุ่มลูกศร"}</p>
-      {error && <p role="alert" className="feature-error">{error}</p>}
+      {error && <ErrorFeedback message={error}/>}
       <div className="photo-crop-frame" style={{ aspectRatio: aspect }} role="group" tabIndex={0}
         aria-label={en ? "Photo crop area" : "กรอบจัดตำแหน่งรูป"} aria-describedby={instructions}
         onKeyDown={(event) => {

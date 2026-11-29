@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 
 import { useEffect, useState } from "react";
 
@@ -25,7 +26,7 @@ export default function StartupSplash({ language = "th", durationMs = 3000, star
       <small>{updating ? (en ? "Updating the app…" : "กำลังอัปเดตแอป…") : updateReady ? (en ? "A new version is ready" : "มีแอปเวอร์ชันใหม่พร้อมอัปเดต") : (en ? "Preparing your home…" : "กำลังเตรียมบ้านของคุณ…")}</small>
     </div>
     {(updateReady || updating) && <div className="startup-update-footer">
-      {updateError && <p className="startup-update-error" role="alert">{en ? "Update could not finish. Please try again or continue first." : "อัปเดตยังไม่สำเร็จ กรุณาลองอีกครั้ง หรือเข้าแอปก่อน"}</p>}
+      {updateError && <ErrorFeedback message={en ? "Update could not finish. Please try again or continue first." : "อัปเดตยังไม่สำเร็จ กรุณาลองอีกครั้ง หรือเข้าแอปก่อน"}/>}
       {updating ? <p>{en ? "Installing the new version…" : "กำลังติดตั้งเวอร์ชันใหม่…"}</p> : <div className="startup-update-actions"><button type="button" onClick={onUpdate}>{en ? "Update now" : "อัปเดตตอนนี้"}</button><button type="button" onClick={onContinue}>{en ? "Continue for now" : "เข้าแอปก่อน"}</button></div>}
     </div>}
   </main>;

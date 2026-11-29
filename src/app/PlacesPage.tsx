@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { isPlaceRecord, placeGroups, placePhotoMaxBytes, placesCategory, type PlaceGroup, type PlaceRecord } from "@/lib/places";
@@ -129,7 +130,7 @@ export function PlaceEditor({ entry, initialGroup, language, today, onSave, onCa
     onCancel={(event) => { event.preventDefault(); cancel(); }} onClick={(event) => { if (event.target === event.currentTarget) cancel(); }}>
     <form className="feature-card feature-dialog-form" onSubmit={save}>
       <h2 id={title}>{entry ? ui("แก้ไขสถานที่", "Edit place") : ui("เพิ่มสถานที่ติดดาว", "Add a place")}</h2>
-      {error && <p className="feature-error" role="alert">{error}</p>}
+      {error && <ErrorFeedback message={error}/>}
       <label className="form-label">{ui("ชื่อสถานที่", "Place name")}<input autoFocus required maxLength={160} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })}/></label>
       <label className="form-label">{ui("หมวดหมู่ย่อย", "Category")}<select value={draft.group} onChange={(event) => setDraft({ ...draft, group: event.target.value as PlaceGroup })}>
         {placeGroups.map((item) => <option key={item.id} value={item.id}>{item[language]}</option>)}

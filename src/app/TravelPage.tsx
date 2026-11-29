@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 
 import { useEffect, useId, useRef, useState } from "react";
 import { isInTrip, isTravelRecord, travelSelection, type CalendarInfo, type TravelInfo, type TravelRecord, type TravelSelection } from "@/lib/travel";
@@ -102,7 +103,7 @@ function TravelEditor({ entry, trip, date, relatedDates, language, onSave, onCan
     onCancel={(event) => { event.preventDefault(); cancel(); }} onClick={(event) => { if (event.target === event.currentTarget) cancel(); }}>
     <form className="feature-card feature-dialog-form" onSubmit={save}>
     <h2 id={titleId}>{trip ? (entry ? ui("แก้ไขสถานที่", "Edit stop") : ui("เพิ่มสถานที่", "Add stop")) : (entry ? ui("แก้ไขการเดินทาง", "Edit trip") : ui("สร้างแผนเดินทาง", "Plan a trip"))}</h2>
-    {error && <p className="feature-error" role="alert">{error}</p>}
+    {error && <ErrorFeedback message={error}/>}
     <label className="form-label">{trip ? ui("ชื่อสถานที่", "Place name") : ui("หัวข้อการเดินทาง", "Trip title")}<input autoFocus required maxLength={160} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })}/></label>
     {trip ? <label className="form-label">{ui("วันที่ไป", "Visit date")}<input required type="date" min={trip.date} max={trip.calendar.end ?? trip.date} value={draft.date} onInput={(event) => setDraft({ ...draft, date: event.currentTarget.value })}/></label>
       : <div className="feature-field-grid">

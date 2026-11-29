@@ -2,6 +2,9 @@
 import Icon from "./Icon";
 import { useStartupLoading } from "./AppStartupGate";
 import PasswordInput from "./PasswordInput";
+import ErrorFeedback from "./ErrorFeedback";
+import { useToast } from "./ToastProvider";
+import { authValidationMessage, validateAuthInput } from "@/lib/app-errors";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { cloud, getSignupMethods, getSignupOpen, type SignupMethods } from "@/lib/cloud";
@@ -29,7 +32,7 @@ export default function CloudAuth({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const notify = useToast();
   const [signupOpen, setSignupOpenState] = useState<boolean | null>(null);
   const [signupMethods, setSignupMethodsState] = useState<SignupMethods>("both");
   const en = language === "en";
@@ -48,19 +51,19 @@ export default function CloudAuth({
     setMode(next);
     setPassword("");
     setConfirmPassword("");
-    setError("");
     setMessage("");
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!cloud) return;
-    if ((mode === "signup" || recoveryMode) && password !== confirmPassword) {
-      setError(en ? "Passwords do not match." : "รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+    if (busy) return;
+    if (!cloud) { notify(en ? "The service is unavailable. Please try again later." : "ระบบยังไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง", "error"); return; }
+    const validationError = validateAuthInput(mode, recoveryMode, email, password, confirmPassword);
+    if (validationError) {
+      notify(authValidationMessage(validationError, language), "error");
       return;
     }
     setBusy(true);
-    setError("");
     setMessage("");
     try {
       if (recoveryMode) {
@@ -91,7 +94,7 @@ export default function CloudAuth({
         setMessage(en ? "If this email has an account, a password reset link has been sent." : "หากอีเมลนี้มีบัญชี ระบบจะส่งลิงก์ตั้งรหัสผ่านให้");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (en ? "Please try again." : "เกิดข้อผิดพลาด กรุณาลองอีกครั้ง"));
+      notify(cause, "error");
     } finally {
       setBusy(false);
     }
@@ -102,16 +105,16 @@ export default function CloudAuth({
     <span className="brand-mark" aria-hidden="true"><Icon name="home" size={21}/></span>
     <h1>{en ? "Our Home" : "บ้านของเรา"}</h1>
     <p>{en ? "Keep your household records together, privately." : "บันทึกเรื่องในบ้านร่วมกันอย่างเป็นส่วนตัว"}</p>
-    {checking && !recoveryMode ? <><p>{cloudError ? (en ? "Could not load your household." : "โหลดข้อมูลของบ้านไม่สำเร็จ") : (en ? "Connecting to your household..." : "กำลังเชื่อมต่อข้อมูลของบ้าน...")}</p>{cloudError && <p className="cloud-error" role="alert">{cloudError}</p>}{cloudError && <div className="cloud-auth-retry"><button type="button" className="primary-button" onClick={onRetry}>{en ? "Try again" : "ลองอีกครั้ง"}</button><button type="button" className="secondary-button" onClick={() => void cloud?.auth.signOut()}>{en ? "Sign out" : "ออกจากระบบ"}</button></div>}</> : <>
+    {checking && !recoveryMode ? <><p>{cloudError ? (en ? "Could not load your household." : "โหลดข้อมูลของบ้านไม่สำเร็จ") : (en ? "Connecting to your household..." : "กำลังเชื่อมต่อข้อมูลของบ้าน...")}</p>{cloudError && <ErrorFeedback message={cloudError}/>}{cloudError && <div className="cloud-auth-retry"><button type="button" className="primary-button" onClick={onRetry}>{en ? "Try again" : "ลองอีกครั้ง"}</button><button type="button" className="secondary-button" onClick={() => void cloud?.auth.signOut()}>{en ? "Sign out" : "ออกจากระบบ"}</button></div>}</> : <>
       <h2>{recoveryMode ? (en ? "Set a new password" : "ตั้งรหัสผ่านใหม่") : mode === "signup" ? (en ? "Register with password" : "สมัครด้วยรหัสผ่าน") : mode === "magic" ? signupOpen ? (en ? "Continue with email link" : "เข้าใช้ด้วยลิงก์อีเมล") : (en ? "Sign in with email link" : "เข้าสู่ระบบด้วยลิงก์อีเมล") : mode === "forgot" ? (en ? "Reset your password" : "ตั้งรหัสผ่านใหม่") : (en ? "Sign in" : "เข้าสู่ระบบ")}</h2>
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         {!recoveryMode && <label className="form-label">{en ? "Email" : "อีเมล"}<input type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)}/></label>}
-        {(recoveryMode || (mode !== "forgot" && mode !== "magic")) && <label className="form-label">{recoveryMode ? (en ? "New password" : "รหัสผ่านใหม่") : (en ? "Password" : "รหัสผ่าน")}<PasswordInput language={language} autoComplete={mode === "login" && !recoveryMode ? "current-password" : "new-password"} minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)}/></label>}
+        {(recoveryMode || (mode !== "forgot" && mode !== "magic")) && <label className="form-label">{recoveryMode ? (en ? "New password" : "รหัสผ่านใหม่") : (en ? "Password" : "รหัสผ่าน")}<PasswordInput language={language} autoComplete={mode === "login" && !recoveryMode ? "current-password" : "new-password"} minLength={mode === "login" && !recoveryMode ? undefined : 8} required value={password} onChange={(event) => setPassword(event.target.value)}/></label>}
         {(recoveryMode || mode === "signup") && <label className="form-label">{en ? "Confirm password" : "ยืนยันรหัสผ่าน"}<PasswordInput language={language} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}/></label>}
         <button className="primary-button" type="submit" disabled={busy}>{busy ? (en ? "Please wait..." : "กรุณารอสักครู่...") : recoveryMode ? (en ? "Save new password" : "บันทึกรหัสผ่านใหม่") : mode === "signup" ? (en ? "Create account" : "สร้างบัญชี") : mode === "magic" ? (en ? "Send email link" : "ส่งลิงก์ทางอีเมล") : mode === "forgot" ? (en ? "Send reset link" : "ส่งลิงก์ตั้งรหัสผ่าน") : (en ? "Sign in" : "เข้าสู่ระบบ")}</button>
       </form>
       {message && <p className="cloud-auth-success" role="status">{message}</p>}
-      {(error || cloudError) && <p className="cloud-error" role="alert">{error || cloudError}</p>}
+      {!checking && cloudError && <ErrorFeedback message={cloudError}/>}
       {!recoveryMode && <div className="cloud-auth-links">
         {mode !== "login" && <button type="button" onClick={() => changeMode("login")}>{en ? "Back to sign in" : "กลับไปเข้าสู่ระบบ"}</button>}
         {mode === "login" && <><button type="button" onClick={() => changeMode("magic")}>{en ? "Email sign-in link" : "เข้าด้วยลิงก์อีเมล"}</button><button type="button" onClick={() => changeMode("forgot")}>{en ? "Forgot password?" : "ลืมรหัสผ่าน"}</button></>}

@@ -1,4 +1,5 @@
 "use client";
+import ErrorFeedback from "./ErrorFeedback";
 import Icon from "./Icon";
 import PinPad from "./PinPad";
 import { pinError } from "@/lib/pin-errors";
@@ -38,7 +39,7 @@ export default function PinLock({ language, onUnlock }: { language: "th" | "en";
       <PinPad value={pin} onChange={(value) => { setPin(value); setError(""); }} label={en ? "Six-digit PIN" : "รหัส 6 หลัก"} language={language} disabled={busy} autoFocus/>
       <button className="primary-button pin-primary-action" type="submit" disabled={busy || pin.length !== 6}>{busy ? (en ? "Checking..." : "กำลังตรวจสอบ...") : (en ? "Unlock" : "ปลดล็อก")}</button>
     </form>
-    {error && <p className="cloud-error" role="alert">{error}</p>}
+    {error && <ErrorFeedback message={error}/>}
     <button className="pin-lock-signout" type="button" disabled={busy} onClick={() => void cloud?.auth.signOut()}>{en ? "Sign out and use email" : "ออกจากระบบแล้วใช้อีเมล"}</button>
   </section></main>;
 }
