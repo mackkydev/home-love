@@ -46,6 +46,7 @@ import RecordReminderFields from "./RecordReminderFields";
 import RecordListCard from "./RecordListCard";
 import RecordAppearance, { IconPicker } from "./RecordAppearance";
 import type { CardPresentation } from "@/lib/card-presentation";
+import { categoryDeletionState } from "@/lib/custom-categories";
 import { assetCategories, assetRemovalIds, reminderTimestamp, recordReminderKey, type AssetInfo, type AssetTopic, type AssetRecord, type RecordReminder } from "@/lib/household-assets";
 
 type Tab = "vehicles" | "houses" | "preparations" | "home" | "items" | "services" | "calendar" | "travel" | "vault" | "places" | "history" | "settings";
@@ -307,6 +308,8 @@ export default function Home() {
   const [showMore, setShowMore] = useState(false);
   const [assetEditor, setAssetEditor] = useState<AssetEditorTarget | null>(null);
   const [newCategoryIcon, setNewCategoryIcon] = useState("tag");
+  const [categoryDeleteTarget, setCategoryDeleteTarget] = useState<{ name: string; householdId: string } | null>(null);
+  const [categoryDeletionBusy, setCategoryDeletionBusy] = useState(false);
   const [documentReminder, setDocumentReminder] = useState<RecordReminder | undefined>();
   const [placeEditor, setPlaceEditor] = useState<{ entry?: PlaceRecord; group?: PlaceGroup; householdId: string } | null>(null);
   const [travelTarget, setTravelTarget] = useState<TravelSelection | null>(null);
@@ -1155,6 +1158,36 @@ export default function Home() {
     if (next !== "calendar") { setCalendarFocusDate(null); setCalendarAddRequest(0); }
     setTab(next);
   };
+  const categoryDeletionMessage = (count: number) => ui(
+    `หมวดหมู่นี้ยังมีข้อมูลหรือรายการซื้อที่อ้างอิง ${count} รายการ กรุณาลบข้อมูลในหมวดนี้ทั้งหมดก่อนลบหมวดหมู่`,
+    `This category still has ${count} records or shopping references. Delete those records before deleting the category.`);
+  const requestCategoryDeletion = (name: string) => {
+    const state = categoryDeletionState(extraCategories,entries,name);
+    if (!state.isCustom) return;
+    if (!state.canDelete) { setNotice(categoryDeletionMessage(state.count), "error"); return; }
+    setCategoryDeleteTarget({name,householdId});
+  };
+  const confirmCategoryDeletion = async () => {
+    const target=categoryDeleteTarget;
+    if (!target || categoryDeletionBusy || target.householdId !== householdId) return;
+    const local=categoryDeletionState(extraCategories,entries,target.name);
+    if (!local.isCustom) { setCategoryDeleteTarget(null); return; }
+    if (!local.canDelete) { setCategoryDeleteTarget(null); setNotice(categoryDeletionMessage(local.count), "error"); return; }
+    setCategoryDeletionBusy(true);
+    try {
+      if (cloud && target.householdId) {
+        const remote=await withHouseholdTimeout(openHousehold<Entry>(target.householdId));
+        if (activeHouseholdRef.current !== target.householdId) return;
+        const latest=categoryDeletionState(extraCategories,remote.snapshot.entries,target.name);
+        if (latest.count) { setCategoryDeleteTarget(null); setNotice(categoryDeletionMessage(latest.count), "error"); void refreshCurrentHousehold(); return; }
+      }
+      setExtraCategories(current=>current.filter(item=>optionKey(item.name)!==optionKey(target.name)));
+      if (optionKey(category)===optionKey(target.name)) openTab("home");
+      setCategoryDeleteTarget(null);
+      setNotice(ui("ลบหมวดหมู่แล้ว", "Category deleted"),"success");
+    } catch (cause) { setNotice(cause,"error"); }
+    finally { setCategoryDeletionBusy(false); }
+  };
   const openTravelFromCalendar = (entry: Entry, occurrence?: string) => {
     setTravelTarget(travelSelection(entry, occurrence));
     openTab("travel");
@@ -1283,7 +1316,7 @@ export default function Home() {
           </section>
         </> : <>
           {category === "รายการที่ต้องซื้อ" && shoppingView === "completed" && shoppingHistoryDate && <div className="shopping-day-total"><span>{ui(`ยอดซื้อรวมวันที่ ${dateLabel(shoppingHistoryDate, language)}`, `Total purchased on ${dateLabel(shoppingHistoryDate, language)}`)}</span><strong>฿{currency(selectedPurchaseTotal)}</strong></div>}
-          <section className="list-category-title has-category-add" aria-label={ui("หมวดหมู่ที่กำลังดู", "Current category")}><span className="list-category-title-icon"><Icon name={activeCategory.icon} size={20}/></span><span><small>{ui("หมวดหมู่", "Category")}</small><strong>{categoryLabel(activeCategory.name, language)}</strong></span><button type="button" className="primary-button" onClick={openCurrentForm}><Icon name="plus" size={16}/>{ui("เพิ่ม", "Add")}</button></section>
+          <section className="list-category-title has-category-add" aria-label={ui("หมวดหมู่ที่กำลังดู", "Current category")}><span className="list-category-title-icon"><Icon name={activeCategory.icon} size={20}/></span><span><small>{ui("หมวดหมู่", "Category")}</small><strong>{categoryLabel(activeCategory.name, language)}</strong></span><button type="button" className="primary-button" onClick={openCurrentForm}><Icon name="plus" size={16}/>{ui("เพิ่ม", "Add")}</button>{extraCategories.some(item=>optionKey(item.name)===optionKey(category)) && <button type="button" className="category-delete-button" title={ui("ลบหมวดหมู่", "Delete category")} aria-label={ui("ลบหมวดหมู่ ", "Delete category ")+category} onClick={()=>requestCategoryDeletion(category)}><Icon name="trash" size={18}/></button>}</section>
           {category !== "รายการที่ต้องซื้อ" && <><div className="filter-chips" ref={filterChipsRef}><button type="button" className={`filter-chip ${endingSoon ? "selected" : ""}`} aria-pressed={endingSoon} onClick={() => { setEndingSoon((current) => !current); if (tab === "services") setTab("items"); }}><Icon name="bell" size={14}/> {ui("กำลังจะหมด", "Running out soon")}</button>{[...categories, ...extraCategories].map(({ name, icon }) => <button type="button" key={name} className={`filter-chip ${category === name ? "selected" : ""}`} aria-pressed={category === name} onClick={() => openCategory(name)}><Icon name={icon} size={14}/> {categoryLabel(name, language)}</button>)}</div></>}
           {hasPeople && <section className="person-filter" aria-label={ui("กรองตามคนใช้", "Filter by person")}>
             <strong>{ui("คนใช้", "For whom")}</strong>
@@ -1420,6 +1453,7 @@ export default function Home() {
         <p className="local-note"><Icon name="shield" size={14}/> {cloudEnabled ? ui("ข้อมูลจะบันทึกออนไลน์ในบ้านนี้", "Saved online to this household") : ui("ข้อมูลจะบันทึกในอุปกรณ์นี้", "Saved on this device")}</p>
       </form>
     </div>}
+    {categoryDeleteTarget && categoryDeleteTarget.householdId === householdId && <ConfirmationPopup labelledBy="delete-category-title" onCancel={()=>{if(!categoryDeletionBusy)setCategoryDeleteTarget(null);}}><section className="confirm-modal" role="alertdialog" aria-labelledby="delete-category-title"><span className="confirm-icon"><Icon name="trash" size={22}/></span><h2 id="delete-category-title">{ui("ลบหมวดหมู่นี้?", "Delete this category?")}</h2><p><strong>{categoryDeleteTarget.name}</strong></p><p>{ui("ลบได้เฉพาะหมวดหมู่ที่สร้างเองและไม่มีข้อมูลอยู่ภายใน", "Only an empty custom category can be deleted.")}</p><div className="confirm-actions"><button type="button" className="secondary-button" disabled={categoryDeletionBusy} onClick={()=>setCategoryDeleteTarget(null)}>{ui("ยกเลิก", "Cancel")}</button><button type="button" className="danger-button" disabled={categoryDeletionBusy} onClick={()=>void confirmCategoryDeletion()}><Icon name="trash" size={16}/>{categoryDeletionBusy ? ui("กำลังตรวจสอบ…", "Checking…") : ui("ลบหมวดหมู่", "Delete category")}</button></div></section></ConfirmationPopup>}
     {deleteTarget && <ConfirmationPopup labelledBy="delete-title" onCancel={() => setDeleteTarget(null)}><section className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-description"><span className="confirm-icon"><Icon name="trash" size={22}/></span><h2 id="delete-title">ลบรายการนี้?</h2><p id="delete-description">ต้องการลบ <strong>“{deleteTarget.name}”</strong> ใช่ไหม<br/>{deleteTarget.asset ? ui("หัวข้อย่อยและการแจ้งเตือนของรายการนี้จะถูกลบด้วย", "All topics and reminders for this profile will also be deleted.") : ui("การลบนี้ไม่สามารถย้อนกลับได้", "This cannot be undone.")}</p><div className="confirm-actions"><button className="secondary-button" onClick={() => setDeleteTarget(null)}>ยกเลิก</button><button className="danger-button" onClick={confirmRemove}><Icon name="trash" size={16}/> ลบรายการ</button></div></section></ConfirmationPopup>}
     {deleteOccurrenceTarget && <ConfirmationPopup labelledBy="delete-occurrence-title" onCancel={() => setDeleteOccurrenceTarget(null)}><section className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-occurrence-title"><span className="confirm-icon"><Icon name="trash" size={22}/></span><h2 id="delete-occurrence-title">{ui("ลบนัดหมายที่ทำซ้ำ?", "Delete recurring appointment?")}</h2><p><strong>“{deleteOccurrenceTarget.entry.name}”</strong> · {dateLabel(deleteOccurrenceTarget.date, language)}</p><div className="confirm-actions"><button type="button" className="secondary-button" onClick={() => setDeleteOccurrenceTarget(null)}>{ui("ยกเลิก", "Cancel")}</button><button type="button" className="danger-button" onClick={confirmRemoveOccurrence}>{ui("ลบเฉพาะครั้งนี้", "This occurrence")}</button><button type="button" className="danger-button" onClick={() => { const entry = deleteOccurrenceTarget.entry; setDeleteOccurrenceTarget(null); removeEntry(entry); }}>{ui("ลบทั้งชุด", "Entire series")}</button></div></section></ConfirmationPopup>}
     {deletePastAppointmentsOpen && <ConfirmationPopup labelledBy="delete-past-title" onCancel={() => setDeletePastAppointmentsOpen(false)}><section className="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-past-title" aria-describedby="delete-past-description"><span className="confirm-icon"><Icon name="trash" size={22}/></span><h2 id="delete-past-title">{ui("ลบนัดหมายที่ผ่านไปแล้ว?", "Delete past appointments?")}</h2><p id="delete-past-description">{ui(`จะลบนัดหมายที่ผ่านไปแล้ว ${pastAppointmentCount} รายการ การลบนี้ไม่สามารถย้อนกลับได้`, `This will delete ${pastAppointmentCount} past appointments. This cannot be undone.`)}</p><div className="confirm-actions"><button type="button" className="secondary-button" onClick={() => setDeletePastAppointmentsOpen(false)}>{ui("ยกเลิก", "Cancel")}</button><button type="button" className="danger-button" disabled={pastAppointmentCount === 0} onClick={confirmRemovePastAppointments}><Icon name="trash" size={16}/>{ui("ลบทั้งหมด", "Delete all")}</button></div></section></ConfirmationPopup>}

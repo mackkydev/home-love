@@ -26,10 +26,13 @@ input::-webkit-calendar-picker-indicator { opacity: 0; width: 20px; margin-right
 html body :is(.primary-button,.secondary-button,.danger-button,.consume-button,.renew-button) { display: inline-flex; align-items: center; justify-content: center; flex-direction: row; flex-wrap: nowrap; gap: 7px; min-height: 38px; padding: 8px 12px; border-radius: 11px; font-size: 13px; line-height: 1.4; white-space: nowrap; text-decoration: none; }
 html body :is(.primary-button,.secondary-button,.danger-button,.consume-button,.renew-button) > svg { display: block; flex: none; }
 .reference-ui .home-priorities { margin: 0 0 20px; gap: 12px; }
-.reference-ui .category-card,.reference-ui .category-card:nth-child(n) { height: 126px; max-height: 126px; padding: 8px 5px; gap: 6px; box-shadow: 0 5px 15px #22335a13; }
-.reference-ui .category-icon { width: 64px; height: 64px; border-radius: 19px; }
+.reference-ui .category-card,.reference-ui .category-card:nth-child(n) { height: 126px; max-height: 126px; justify-content: flex-start; padding: 14px 5px 6px; gap: 12px; box-shadow: 0 5px 15px #22335a13; }
+.reference-ui .category-icon { width: 60px; height: 60px; border-radius: 19px; }
 .reference-ui .category-icon svg { width: 40px; height: 40px; }
-.reference-ui .category-info strong { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.reference-ui .category-info { min-height: 32px; }
+.reference-ui .category-info strong { font-size: 13px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.reference-ui .has-category-add > .category-delete-button { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; min-height: 38px; margin-left: 0; padding: 0; border: 1px solid #f2ccd4; border-radius: 11px; background: #fff1f3; color: #ba3150; cursor: pointer; }
+[data-theme=dark] .reference-ui .has-category-add > .category-delete-button { border-color: #663849; background: #3b2330; color: #ff9bac; }
 .reference-ui .welcome-row { min-height: 0; margin-bottom: 20px; }
 .welcome-inline { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; }
 .reference-ui .welcome-inline .eyebrow { margin: 0; min-width: 0; font-size: 12px; white-space: nowrap; }
@@ -123,9 +126,10 @@ html body .modal-actions,html body .feature-dialog-actions { justify-content: ce
   html .reference-ui .mobile-add .mobile-add-disc svg { display: block; width: 32px; height: 32px; }
   html .reference-ui .mobile-add > b { color: var(--blue); }
   .reference-ui .home-priorities { margin-top: 0; margin-bottom: 18px; }
-  .reference-ui .category-card,.reference-ui .category-card:nth-child(n) { height: 108px; min-height: 108px; max-height: 108px; padding: 6px 4px; gap: 4px; }
-  .reference-ui .category-icon { width: 58px; height: 58px; border-radius: 18px; }
-  .reference-ui .category-icon svg { width: 37px; height: 37px; }
+  .reference-ui .category-card,.reference-ui .category-card:nth-child(n) { height: 108px; min-height: 108px; max-height: 108px; padding: 14px 4px 4px; gap: 10px; }
+  .reference-ui .category-icon { width: 52px; height: 52px; border-radius: 17px; }
+  .reference-ui .category-icon svg { width: 36px; height: 36px; }
+  .reference-ui .category-info { min-height: 28px; }
   .reference-ui .category-info strong { font-size: 12px; }
   .reference-ui .welcome-row { min-height: 0; margin-bottom: 18px; }
   .reference-ui .welcome-inline .eyebrow { font-size: 11px; }
