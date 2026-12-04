@@ -20,7 +20,7 @@ export function transferDuplicate(entries: readonly {id:string;transfer?:Transfe
 
 export type ParsedSlip = { amount?: number; date?: string; time?: string; sender?: string; receiver?: string; reference?: string };
 function slipLabel(words:string[]) {
-  return words.map(word=>Array.from(word).map(char=>/[A-Za-z]/.test(char)?char:char.replace(/[.*+?^$\{}()[\]|]/g,"\\$&")).join("\\s*")).join("|");
+  return words.map(word=>{const pattern=Array.from(word).map(char=>/[A-Za-z]/.test(char)?char:char.replace(/[.*+?^$\{}()[\]|]/g,"\\$&")).join("\\s*");return /^[A-Za-z]/.test(word)?"\\b"+pattern+"\\b":pattern;}).join("|");
 }
 export function parseSlipText(raw: string): ParsedSlip {
   const text=raw.normalize("NFC").replace(/[๐-๙]/g,c=>String(c.charCodeAt(0)-0xe50)).replace(/\u0e4d\u0e32/g,"ำ").replace(/\r/g,"").replace(/[\u200b-\u200d\ufeff]/g,"").replace(/\u00a0/g," ");
@@ -34,10 +34,12 @@ export function parseSlipText(raw: string): ParsedSlip {
   for(let i=0;i<lines.length;i++){
     if(fee.test(lines[i]))continue;
     if(amountLabel.test(lines[i])){
-      const nearby=lines.slice(i,i+3).filter(line=>!fee.test(line)).join(" ");
-      const n=amountValue(nearby);if(n!==undefined){result.amount=n;break;}
+      // A separate fee label ends the amount block, including its following value.
+      const block:string[]=[];for(let j=i;j<Math.min(lines.length,i+3)&&!fee.test(lines[j]);j++)block.push(lines[j]);
+      const nearby=block.join(" ");
       const integer=nearby.match(/(?:จำนวนเงิน|ยอดเงิน|ยอดโอน|amount|total)\s*[:：]?\s*(?:THB|฿)?\s*(\d[\d,]*)\s*(?:บาท|THB|฿)/i);
       if(integer){const n=Number(integer[1].replaceAll(",",""));if(n>0&&n<1e12){result.amount=n;break;}}
+      const n=amountValue(nearby);if(n!==undefined){result.amount=n;break;}
     }
   }
   if(result.amount===undefined){
@@ -69,7 +71,7 @@ export function parseSlipText(raw: string): ParsedSlip {
   const senderLabels=["ชื่อผู้โอน","ผู้โอนเงิน","ผู้โอน","โอนจาก","จากบัญชี","จาก","sender","from"];
   const receiverLabels=["ชื่อผู้รับโอน","ชื่อผู้รับ","ผู้รับโอน","ผู้รับเงิน","ผู้รับ","ไปยังบัญชี","ไปยัง","ถึง","receiver","recipient","to"];
   const label=(words:string[])=>new RegExp("^(?:"+slipLabel(words)+")\\s*[:：]?\\s*(.*)$","i");
-  const anyLabel=new RegExp("^(?:"+slipLabel([...senderLabels,...receiverLabels,"จำนวนเงิน","เลขที่รายการ","เลขอ้างอิง","ค่าธรรมเนียม"])+")","i");
+  const anyLabel=new RegExp("^(?:"+slipLabel([...senderLabels,...receiverLabels,"จำนวนเงิน","ยอดเงิน","ยอดโอน","เลขที่รายการ","เลขอ้างอิง","หมายเลขอ้างอิง","ค่าธรรมเนียม","วันที่","เวลา","amount","total","fee","reference","transaction id","transaction ref","date","time"])+")","i");
   const isBank=(value:string)=>/^(?:ธนาคาร|กสิกรไทย|ไทยพาณิชย์|กรุงไทย|กรุงเทพ|กรุงศรี|ทหารไทย|ออมสิน|พร้อมเพย์|K[ -]?PLUS|KASIKORN|SCB|Krungthai|Bangkok Bank|PromptPay|ttb|bank\b)/i.test(value);
   const isName=(value:string)=>value.length>=2&&value.length<160&&/[a-zก-๙]/i.test(value)&&!anyLabel.test(value)&&!isBank(value)&&!/^[-xX*\d\s.,/():]+$/.test(value)&&!/^\d/.test(value);
   const party=(words:string[])=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(label(words));if(!m)continue;const inline=m[1]?.trim();if(inline&&isName(inline))return inline;for(let j=i+1;j<Math.min(lines.length,i+5);j++){if(anyLabel.test(lines[j]))break;if(isName(lines[j]))return lines[j];}}return undefined;};
@@ -78,8 +80,22 @@ export function parseSlipText(raw: string): ParsedSlip {
   const names=lines.filter(value=>/^(?:นาย|นางสาว|นาง|น\.ส\.|Mr\.?\s|Mrs\.?\s|Ms\.?\s)/i.test(value)&&isName(value));
   if(names.length===2){result.sender??=names[0];result.receiver??=names[1];}
   const referenceLabel=new RegExp("(?:"+slipLabel(["หมายเลขอ้างอิง","เลขที่อ้างอิง","เลขอ้างอิง","เลขที่ทำรายการ","หมายเลขรายการ","เลขที่รายการ","รหัสรายการ","รหัสอ้างอิง","transaction id","transaction ref","reference no","reference id","reference","transref"])+")\\s*[:：#]?\\s*([A-Z0-9][A-Z0-9 \\-]{5,90})","i");
-  const ref=text.match(referenceLabel);if(ref){const value=ref[1].trim().replace(/\s/g,"");if(value.length>=6&&value.length<=80&&/\d/.test(value))result.reference=value;}
+  const ref=text.match(referenceLabel);if(ref&&!anyLabel.test(ref[1].trim())){const value=ref[1].trim().replace(/\s/g,"");if(value.length>=6&&value.length<=80&&/\d/.test(value))result.reference=value;}
   return result;
 }
 
 export function slipFieldCount(parsed:ParsedSlip){return [parsed.amount,parsed.date,parsed.time,parsed.sender,parsed.receiver,parsed.reference].filter(value=>value!==undefined&&value!=="").length;}
+
+type SlipReading={text:string;confidence:number;parsed:ParsedSlip};
+export function combineSlipReadings(first:SlipReading,second:SlipReading):SlipReading {
+  const preferSecond=slipFieldCount(second.parsed)>slipFieldCount(first.parsed)||slipFieldCount(second.parsed)===slipFieldCount(first.parsed)&&second.confidence>first.confidence;
+  const primary=preferSecond?second:first,fallback=preferSecond?first:second,parsed={...primary.parsed};
+  let conflict=false;
+  for(const key of ["amount","date","time","sender","receiver","reference"] as const){
+    const a=primary.parsed[key],b=fallback.parsed[key];
+    if(a===undefined||a===""){if(b!==undefined&&b!=="")Object.assign(parsed,{[key]:b});}
+    else if(b!==undefined&&b!==""&&a!==b)conflict=true;
+  }
+  // Conflicting names or numbers must be reviewed before automatic saving.
+  return {...primary,parsed,confidence:conflict?0:Math.min(first.confidence,second.confidence)};
+}

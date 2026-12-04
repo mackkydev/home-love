@@ -1,5 +1,5 @@
 "use client";
-import {parseSlipText,slipFieldCount,type ParsedSlip} from "./transfers";
+import {combineSlipReadings,parseSlipText,slipFieldCount,type ParsedSlip} from "./transfers";
 import {prepareSlipImage} from "./slip-image";
 type Progress = (progress:number)=>void;
 type OcrWorker = { recognize:(image:HTMLCanvasElement)=>Promise<{data:{text:string;confidence:number}}> ; setParameters:(params:Record<string,string>)=>Promise<unknown>; terminate:()=>Promise<void> };
@@ -28,10 +28,8 @@ export async function readSlip(file:File,onProgress:Progress,signal:AbortSignal)
     if(slipFieldCount(firstParsed)===6&&first.confidence>=80){onProgress(100);return {...first,parsed:firstParsed};}
     phase=2;await worker.setParameters({tessedit_pageseg_mode:"6"});
     const second=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
-    const secondParsed=parseSlipText(second.text),preferSecond=slipFieldCount(secondParsed)>slipFieldCount(firstParsed)||slipFieldCount(secondParsed)===slipFieldCount(firstParsed)&&second.confidence>first.confidence;
-    const primary=preferSecond?second:first,parsed={...(preferSecond?secondParsed:firstParsed)},fallback=preferSecond?firstParsed:secondParsed;
-    for(const key of ["amount","date","time","sender","receiver","reference"] as const){if(parsed[key]===undefined&&fallback[key]!==undefined)Object.assign(parsed,{[key]:fallback[key]});}
-    onProgress(100);return {...primary,confidence:Math.min(first.confidence,second.confidence),parsed};
+    const result=combineSlipReadings({...first,parsed:firstParsed},{...second,parsed:parseSlipText(second.text)});
+    onProgress(100);return result;
   }finally{signal.removeEventListener("abort",cancel);await worker?.terminate().catch(()=>{});}
 }
 export async function slipImageHash(file:File){const bytes=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,"0")).join("");}
