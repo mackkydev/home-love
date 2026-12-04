@@ -85,7 +85,8 @@ html .record-card-actions .preparation-ready-action { background: #e1f3e7; color
 .appearance-photo-picker button[aria-pressed=true] { border: 2px solid var(--blue); }
 .appearance-photo-picker span { position: absolute; right: 4px; bottom: 3px; padding: 0 5px; border-radius: 6px; font-size: 11px; background: var(--surface); color: var(--blue); }
 .detail-page-body .feature-actions,.detail-page-body .entry-actions,.detail-page-body .entry-manage-actions { justify-content: center; gap: 10px; }
-.detail-page-body .entry-actions { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; width: auto; }
+.detail-page-body .entry-row { display: flex; flex-wrap: wrap; }
+.detail-page-body .entry-actions { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-basis: 100%; width: 100%; margin-top: 12px; }
 .detail-page-body .entry-manage-actions { display: flex; flex-wrap: wrap; width: auto; }
 html body .modal-actions,html body .feature-dialog-actions { justify-content: center; gap: 10px; }
 .detail-page-body .feature-actions > button,.detail-page-body .entry-manage-actions > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; width: auto; min-height: 38px; padding: 8px 12px; }
@@ -101,8 +102,8 @@ html body .modal-actions,html body .feature-dialog-actions { justify-content: ce
 .vault-lock-card .form-label { margin: 0; }
 .vault-lock-card .feature-actions { margin: 0; gap: 10px; }
 .vault-lock-card form > .primary-button { justify-self: start; }
-.vault-security-note { color: #d73952; font-size: 13px; line-height: 1.75; margin: 18px 0; }
-[data-theme=dark] .vault-security-note { color: #ff8b9b; }
+.vault-security-note { color: #b92340; background: #fff1f3; border: 1px solid #f3d6dc; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.75; margin: 18px 0; }
+[data-theme=dark] .vault-security-note { color: #ff9bac; background: #3b2330; border-color: #663849; }
 .detail-page-body :is(.service-details,.entry-details,.detail-product-profile,.purchase-history) { border-radius: 18px; }
 @media(max-width:760px) {
   html .reference-ui.app-shell { height: var(--app-viewport-height,100dvh); padding: 0; }
@@ -110,6 +111,9 @@ html body .modal-actions,html body .feature-dialog-actions { justify-content: ce
   html .reference-ui .content-area,html .reference-ui.is-list-view .content-area { display: block; flex: 1; height: auto; min-height: 0; overflow: auto; padding: 18px 16px 30px; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scroll-padding-bottom: 28px; }
   html .reference-ui.is-list-view .list-page { display: block; flex: none; min-height: 0; height: auto; max-height: none; overflow: visible; padding-bottom: 0; margin-top: 18px; }
   html .reference-ui .topbar { flex: none; min-height: calc(60px + env(safe-area-inset-top)); }
+  html .reference-ui .desktop-add { display: none !important; }
+  html .reference-ui .filter-chips { scrollbar-width: none; gap: 8px; padding-block: 4px; }
+  html .reference-ui .filter-chips::-webkit-scrollbar { display: none; }
   html .reference-ui .mobile-nav { position: relative; inset: auto; flex: none; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); align-items: end; height: auto; min-height: 70px; padding: 7px 10px calc(8px + env(safe-area-inset-bottom)); overflow: visible; background: var(--surface); z-index: 40; }
   html .reference-ui .mobile-nav > button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; width: 100%; height: 49px; margin: 0; padding: 2px 0; color: var(--muted); font-size: 11px; }
   html .reference-ui .mobile-nav > button.selected { color: var(--blue); }
@@ -139,5 +143,5 @@ html body .modal-actions,html body .feature-dialog-actions { justify-content: ce
 @media(max-width:360px) { html .reference-ui .content-area { padding-left: 12px; padding-right: 12px; } .reference-ui .welcome-inline { gap: 6px; } .reference-ui .welcome-inline .eyebrow { font-size: 10px; } .reference-ui .welcome-inline h1 { font-size: 13px; } .record-card-open { grid-template-columns: 68px minmax(0,1fr); gap: 10px; } .record-card-visual { width: 68px; height: 90px; } }
 /* All screens, including pop-up forms rendered outside the app shell, use the requested weights. */
 html body :is(button,input,textarea,select,p,small,li,dd,dt,span) { font-weight: 300 !important; }
-html body :is(strong,b,h3,h4,h5,h6,legend,label,.form-label,.record-card-title,.category-info strong) { font-weight: 400 !important; }
-html body :is(h1,h2,h1 span,h2 span,.feature-heading h1,.modal-top h2,.settings-page-head h1,.detail-page-header strong) { font-weight: 500 !important; }
+html body :is(strong,b,h2,h2 span,h3,h4,h5,h6,legend,label,.form-label,.record-card-title,.category-info strong) { font-weight: 400 !important; }
+html body :is(h1,h1 span,.feature-heading h1,.modal-top h2,.feature-dialog-form > h2,.settings-page-head h1,.detail-page-header strong) { font-weight: 500 !important; }
