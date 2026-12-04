@@ -5,6 +5,7 @@ export default function Icon({ name, size = 20 }: { name: string; size?: number 
   if (glyph) return <span className="material-glyph" aria-hidden="true" style={{fontSize: size, width: size, height: size}}>{glyph}</span>;
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   const paths: Record<string, React.ReactNode> = {
+    transfer: <><path d="M3 7h17m-5-5 5 5-5 5M21 17H4m5-5-5 5 5 5"/></>,
     paw: <><ellipse cx="6" cy="7" rx="2" ry="3"/><ellipse cx="12" cy="5" rx="2" ry="3"/><ellipse cx="18" cy="7" rx="2" ry="3"/><path d="M6 17c0-3 4-7 6-7s6 4 6 7c0 5-4 2-6 2s-6 3-6-2Z"/></>,
     dog: <><path d="m7 5-5 3 2 7 3-3m10-7 5 3-2 7-3-3M7 5h10v11a5 5 0 0 1-10 0V5Z"/><path d="M9 11h.01M15 11h.01m-5 4h4l-2 2-2-2Zm2 2v3"/></>,
     cat: <><path d="M4 11V3l6 4h4l6-4v8a8 8 0 0 1-16 0ZM8 11h.01M16 11h.01m-6 4 2 2 2-2M2 14l5 1m-5 3 5-1m15-3-5 1m5 3-5-1"/></>,
