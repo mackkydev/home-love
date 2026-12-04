@@ -196,3 +196,11 @@ html body .consume-button,html body .record-details-button { color: var(--blue);
  .record-card-owner { max-width: 55%; }
 }
 @media(max-width:360px) { .reference-ui .home-priority-heading { gap: 5px; } .reference-ui .home-priority-heading h2 { font-size: 12px; } .reference-ui .home-priority-icon { width: 26px; } }
+
+@media(max-width:430px) {
+ html body .record-card-actions { gap: 4px; }
+ html body .record-card-actions :is(.secondary-button,.consume-button,.renew-button) { padding-inline: 4px; }
+ html body .record-card-actions > .row-icon-button,html body .record-card-actions .record-management > .row-icon-button { width: 30px; min-width: 30px; }
+ html body .record-card-actions button > svg { width: 14px; height: 14px; }
+}
+@media(max-width:360px) { html body .record-card-actions { gap: 3px; } html body .record-card-actions :is(.secondary-button,.consume-button,.renew-button) { font-size: 10.5px; } }
