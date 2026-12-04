@@ -75,8 +75,8 @@ export function PlaceDetail({ entry, language, onEdit, onDelete, onStar }: {
       {phone && <p>{en ? "Contact" : "เบอร์ติดต่อ"} <strong>{dial ? <a href={"tel:" + dial}>{phone}</a> : phone}</strong></p>}
       <div className="feature-actions">
         {map && <a className="secondary-button" href={map} target="_blank" rel="noopener noreferrer">{en ? "Open Google Maps" : "เปิด Google Maps"}<Icon name="external" size={14}/></a>}
-        <button type="button" className="secondary-button" onClick={onEdit}>{en ? "Edit" : "แก้ไข"}</button>
-        <button type="button" className="danger-button" onClick={onDelete}>{en ? "Delete" : "ลบ"}</button>
+        <button type="button" className="row-icon-button edit-icon-button" onClick={onEdit} aria-label={en ? "Edit" : "แก้ไข"} title={en ? "Edit" : "แก้ไข"}><Icon name="edit" size={17}/></button>
+        <button type="button" className="row-icon-button delete-icon-button" onClick={onDelete} aria-label={en ? "Delete" : "ลบ"} title={en ? "Delete" : "ลบ"}><Icon name="trash" size={17}/></button>
       </div>
     </div>
   </article>;

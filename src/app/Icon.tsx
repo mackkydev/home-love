@@ -1,6 +1,22 @@
 export default function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   const paths: Record<string, React.ReactNode> = {
+    paw: <><ellipse cx="6" cy="7" rx="2" ry="3"/><ellipse cx="12" cy="5" rx="2" ry="3"/><ellipse cx="18" cy="7" rx="2" ry="3"/><path d="M6 17c0-3 4-7 6-7s6 4 6 7c0 5-4 2-6 2s-6 3-6-2Z"/></>,
+    dog: <><path d="m7 5-5 3 2 7 3-3m10-7 5 3-2 7-3-3M7 5h10v11a5 5 0 0 1-10 0V5Z"/><path d="M9 11h.01M15 11h.01m-5 4h4l-2 2-2-2Zm2 2v3"/></>,
+    cat: <><path d="M4 11V3l6 4h4l6-4v8a8 8 0 0 1-16 0ZM8 11h.01M16 11h.01m-6 4 2 2 2-2M2 14l5 1m-5 3 5-1m15-3-5 1m5 3-5-1"/></>,
+    fish: <><path d="M3 12s4-7 10-7c3 0 5 2 5 7s-2 7-5 7c-6 0-10-7-10-7Zm15 0 4-5v10l-4-5ZM10 6v12"/><circle cx="6.5" cy="11" r=".5"/></>,
+    plant: <><path d="M7 15h10l-1 7H8l-1-7Zm5 0V7M12 10C5 10 3 7 3 3c6 0 9 2 9 7Zm0 2c0-6 3-9 9-9 0 6-3 9-9 9Z"/></>,
+    flower: <><path d="M12 22v-7m0 5c-4 0-6-2-6-5 4 0 6 2 6 5Zm0-10c-7 5-8-3-4-4-2-6 6-6 6-1 6-3 9 5 3 6 2 5-5 8-5-1Z"/><circle cx="12" cy="9" r="2"/></>,
+    baby: <><circle cx="12" cy="12" r="9"/><path d="M10 3c-2 2 0 5 2 3M8 11h.01M16 11h.01m-8 4s1 2 4 2 4-2 4-2"/></>,
+    book: <><path d="M12 5C8 2 5 3 2 4v16c3-1 6-2 10 1 4-3 7-2 10-1V4c-3-1-6-2-10 1Zm0 0v16M5 8h4m-4 4h4m6-4h4m-4 4h4"/></>,
+    shirt: <path d="m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0Z"/>,
+    "washing-machine": <><rect x="3" y="2" width="18" height="20" rx="2"/><path d="M3 7h18M6 4.5h.01M9 4.5h.01"/><circle cx="12" cy="14" r="5"/><path d="M8 14c2-3 6 3 8 0"/></>,
+    broom: <><path d="m14 11 6-9M6 12l7-2 5 4-3 8H3l3-10Zm-1 5h12m-8 0-1 5m5-5-1 5"/></>,
+    tools: <><path d="m14 6 4 4m-5 1L4 20a2 2 0 0 1-3-3l9-9m5-6a6 6 0 0 0-5 8l4 4a6 6 0 0 0 8-5l-4 2-5-5 2-4ZM14 16l5 5a2 2 0 0 0 3-3l-5-5"/></>,
+    dumbbell: <><path d="m6 8 10 10m-8-12 10 10M3 8l5-5 3 3-5 5-3-3Zm10 10 5-5 3 3-5 5-3-3ZM2 5l3-3m14 20 3-3"/></>,
+    bike: <><circle cx="5" cy="17" r="4"/><circle cx="19" cy="17" r="4"/><path d="m5 17 5-9 5 9H5Zm8-13h4l2 13M8 8h5"/></>,
+    gift: <><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13m0-13C3 8 6 0 10 4l2 4Zm0 0c9 0 6-8 2-4l-2 4Z"/></>,
+    cake: <><path d="M3 14a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7H3v-7Zm0 3c3 3 3-3 6 0s3-3 6 0 3-3 6 0M7 12V8m5 4V7m5 5V8M7 5h.01M12 3h.01M17 5h.01"/></>,
     "chevrons-down": <><path d="m6 7 6 5 6-5m-12 6 6 5 6-5"/></>,
     "chevrons-up": <><path d="m6 17 6-5 6 5m-12-6 6-5 6 5"/></>,
     car: <><path d="m5 7 2-4h10l2 4 2 3v8H3v-8l2-3ZM5 7h14M3 14h18M6 18v3m12-3v3"/><path d="M6 11h2m8 0h2"/></>,

@@ -1,14 +1,15 @@
+@font-face { font-family: 'Bai Jamjuree'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/bai-jamjuree-semibold.ttf') format('truetype'); }
 @font-face { font-family: 'Bai Jamjuree'; font-style: normal; font-weight: 300; font-display: swap; src: url('/fonts/bai-jamjuree-light.ttf') format('truetype'); }
 @font-face { font-family: 'Bai Jamjuree'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/bai-jamjuree-regular.ttf') format('truetype'); }
 @font-face { font-family: 'Bai Jamjuree'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/bai-jamjuree-medium.ttf') format('truetype'); }
 :root { --font-noto-thai: 'Bai Jamjuree'; --font: 'Bai Jamjuree',sans-serif; --control-radius: 12px; --control-height: 44px; }
-html body { font-family: var(--font); font-weight: 300; font-size: 14px; }
+html body { font-family: var(--font); font-weight: 400; font-size: 14px; }
 body :where(button,input,textarea,select,label,small,p,span,a,code) { font-family: inherit; }
-html body :is(button,input,textarea,select,p,small,label,li,dd,dt) { font-weight: 300; }
-html body :is(strong,b,h3,h4,h5,h6,legend,.form-label,.category-info strong,.record-card-title,.section-heading h2,.settings-menu strong) { font-weight: 400; }
-html body :is(h1,h2,.feature-heading h1,.modal-top h2,.settings-page-head h1,.detail-page-header strong) { font-weight: 500; }
+html body :is(button,input,textarea,select,p,small,label,li,dd,dt) { font-weight: 400; }
+html body :is(strong,b,h3,h4,h5,h6,legend,.form-label,.category-info strong,.record-card-title,.section-heading h2,.settings-menu strong) { font-weight: 500; }
+html body :is(h1,h2,.feature-heading h1,.modal-top h2,.settings-page-head h1,.detail-page-header strong) { font-weight: 600; }
 html body :is(.form-label,.settings-card label,.feature-dialog label,.asset-editor label) { font-size: 14px; line-height: 1.6; }
-html body :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=hidden]),textarea,select,.category-select-trigger,.date-picker-trigger) { min-height: var(--control-height); border: 1px solid var(--line); border-radius: var(--control-radius); padding: 10px 12px; color: var(--ink); background-color: var(--surface); font-size: 16px; font-weight: 300; line-height: 1.5; box-sizing: border-box; max-width: 100%; }
+html body :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=hidden]),textarea,select,.category-select-trigger,.date-picker-trigger) { min-height: var(--control-height); border: 1px solid var(--line); border-radius: var(--control-radius); padding: 10px 12px; color: var(--ink); background-color: var(--surface); font-size: 16px; font-weight: 400; line-height: 1.5; box-sizing: border-box; max-width: 100%; }
 html body :is(textarea) { min-height: 96px; resize: vertical; }
 html body .password-input input,html body .vault-password-input input { padding-right: 48px !important; }
 html body .category-select-search input { font-size: 14px !important; }
@@ -65,7 +66,7 @@ html body :is(.primary-button,.secondary-button,.danger-button,.consume-button,.
 .record-list-card:focus-within { outline: 2px solid color-mix(in srgb,var(--blue) 30%,transparent); outline-offset: 2px; }
 .record-appearance { margin: 18px 0; padding: 18px; }
 .record-appearance h3 { margin: 0 0 14px; font-size: 16px; }
-.record-appearance > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 400; cursor: pointer; list-style: none; }
+.record-appearance > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; }
 .record-appearance > summary::-webkit-details-marker { display: none; }
 .record-appearance[open] > summary { margin-bottom: 16px; }
 .record-appearance[open] > summary > svg { transform: rotate(180deg); }
@@ -120,7 +121,7 @@ html body .modal-actions,html body .feature-dialog-actions { justify-content: ce
   html .reference-ui .mobile-nav { position: relative; inset: auto; flex: none; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); align-items: end; height: auto; min-height: 70px; padding: 7px 10px calc(8px + env(safe-area-inset-bottom)); overflow: visible; background: var(--surface); z-index: 40; }
   html .reference-ui .mobile-nav > button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; width: 100%; height: 49px; margin: 0; padding: 2px 0; color: var(--muted); font-size: 11px; }
   html .reference-ui .mobile-nav > button.selected { color: var(--blue); }
-  html .reference-ui .mobile-nav > button > span,html .reference-ui .mobile-nav > .mobile-add > b { display: block; font-size: 11px; font-weight: 300; line-height: 16px; color: inherit; }
+  html .reference-ui .mobile-nav > button > span,html .reference-ui .mobile-nav > .mobile-add > b { display: block; font-size: 11px; font-weight: 400; line-height: 16px; color: inherit; }
   html .reference-ui .mobile-nav > .mobile-add { position: relative; justify-content: flex-end; min-width: 0; min-height: 49px; height: 49px; margin: 0; padding: 0 0 2px; outline: 0; box-shadow: none; border-radius: 0; background: transparent; color: var(--blue); gap: 5px; }
   html .reference-ui .mobile-nav > .mobile-add > .mobile-add-disc { position: absolute; bottom: 24px; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--blue); color: #fff; outline: 4px solid var(--surface); box-shadow: 0 4px 14px color-mix(in srgb,var(--blue) 24%,transparent); }
   html .reference-ui .mobile-add .mobile-add-disc svg { display: block; width: 32px; height: 32px; }
@@ -146,6 +147,52 @@ html body .modal-actions,html body .feature-dialog-actions { justify-content: ce
 }
 @media(max-width:360px) { html .reference-ui .content-area { padding-left: 12px; padding-right: 12px; } .reference-ui .welcome-inline { gap: 6px; } .reference-ui .welcome-inline .eyebrow { font-size: 10px; } .reference-ui .welcome-inline h1 { font-size: 13px; } .record-card-open { grid-template-columns: 68px minmax(0,1fr); gap: 10px; } .record-card-visual { width: 68px; height: 90px; } }
 /* All screens, including pop-up forms rendered outside the app shell, use the requested weights. */
-html body :is(button,input,textarea,select,p,small,li,dd,dt,span) { font-weight: 300 !important; }
-html body :is(strong,b,h2,h2 span,h3,h4,h5,h6,legend,label,.form-label,.record-card-title,.category-info strong) { font-weight: 400 !important; }
-html body :is(h1,h1 span,.feature-heading h1,.modal-top h2,.feature-dialog-form > h2,.settings-page-head h1,.detail-page-header strong) { font-weight: 500 !important; }
+html body :is(button,input,textarea,select,p,small,li,dd,dt,span) { font-weight: 400 !important; }
+html body :is(strong,b,h2,h2 span,h3,h4,h5,h6,legend,label,.form-label,.record-card-title,.category-info strong) { font-weight: 500 !important; }
+html body :is(h1,h1 span,.feature-heading h1,.modal-top h2,.feature-dialog-form > h2,.settings-page-head h1,.detail-page-header strong) { font-weight: 600 !important; }
+
+/* Record action rows remain on one line; narrow screens can scroll the row. */
+html body :is(.record-card-actions,.entry-actions,.feature-actions,.modal-actions,.feature-dialog-actions) { display: flex; flex-flow: row nowrap; align-items: center; justify-content: safe center; gap: 6px; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+html body .record-card-actions { justify-content: flex-start; }
+.record-card-actions > *, .feature-actions > *, .modal-actions > *, .feature-dialog-actions > * { flex: none; }
+.record-card-actions .record-management,.detail-page-body .entry-manage-actions { display: contents; }
+.record-card-actions > .record-details-button { margin-right: 0; }
+html body .record-card-actions :is(.secondary-button,.consume-button,.renew-button) { min-height: 34px; padding: 7px 8px; font-size: 11px; gap: 4px; }
+html body .row-icon-button { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 10px; }
+html body :is(.feature-actions,.entry-manage-actions) > .row-icon-button { width: 34px; padding: 0; }
+html body .edit-icon-button { color: var(--blue); background: color-mix(in srgb,var(--blue) 10%,var(--surface)); border: 1px solid color-mix(in srgb,var(--blue) 16%,var(--surface)); }
+html body .delete-icon-button { color: #c94c65; background: #fff0f3; border: 1px solid #f7dce2; }
+html body .renew-button { color: #368b70; background: #eaf8f1; border: 1px solid #d1eddf; }
+html body .consume-button,html body .record-details-button { color: var(--blue); background: color-mix(in srgb,var(--blue) 7%,var(--surface)); border: 1px solid color-mix(in srgb,var(--blue) 14%,var(--surface)); }
+[data-theme=dark] .delete-icon-button { color: #ff9bac; background: #3b2330; border-color: #663849; }
+[data-theme=dark] .renew-button { color: #90dcc0; background: #19382e; border-color: #2c5848; }
+.record-card-copy { padding-top: 0; }
+.record-card-tags { display: flex; flex-flow: row nowrap; align-items: center; gap: 6px; min-width: 0; }
+.record-card-category { flex: 0 1 auto; min-width: 0; }
+.record-card-owner { position: static; flex: 0 1 auto; min-width: 0; max-width: 55%; padding: 2px 7px; border-radius: 14px; font-size: 11px; line-height: 1.5; background: var(--person-bg); color: var(--person-ink); }
+[data-person-color="0"] { --person-bg: #fce1e7; --person-ink: #973e58; }
+[data-person-color="1"] { --person-bg: #dceffb; --person-ink: #2c6485; }
+[data-person-color="2"] { --person-bg: #ddf1e4; --person-ink: #376f52; }
+[data-person-color="3"] { --person-bg: #ede2fa; --person-ink: #725092; }
+[data-person-color="4"] { --person-bg: #fff0d5; --person-ink: #876121; }
+[data-person-color="5"] { --person-bg: #dcf3ef; --person-ink: #2f776c; }
+.reference-ui .category-icon { position: relative; overflow: visible; }
+.category-count { position: absolute; right: -6px; bottom: -5px; display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 4px; border: 2px solid var(--surface); border-radius: 50px; background: var(--blue); color: #fff; font-size: 10px; line-height: 1; }
+.reference-ui .home-priority-heading { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; margin-bottom: 13px; }
+.reference-ui .home-priority-heading h2 { white-space: nowrap; font-size: 15px; }
+.home-priority-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.reference-ui .home-priority-more { margin: 0; width: auto; }
+.home-priority-footer .home-priority-count { flex: none; }
+.alerts-popover .notification-action-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+.alerts-popover .notification-action-row > button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 8px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.alerts-popover .notification-action-row > .enable-notifications { grid-column: 1 / -1; }
+.alerts-popover .notification-action-row > button:disabled { opacity: .5; cursor: default; }
+@media(max-width:760px) {
+ .reference-ui .home-priority-panel { padding: 14px 12px; }
+ .reference-ui .home-priority-heading { gap: 7px; }
+ .reference-ui .home-priority-heading h2 { font-size: 13px; }
+ .reference-ui .home-priority-icon { width: 31px; height: 36px; border-radius: 11px; }
+ .reference-ui .home-priority-icon svg { width: 20px; height: 20px; }
+ .record-card-owner { max-width: 55%; }
+}
+@media(max-width:360px) { .reference-ui .home-priority-heading { gap: 5px; } .reference-ui .home-priority-heading h2 { font-size: 12px; } .reference-ui .home-priority-icon { width: 26px; } }
