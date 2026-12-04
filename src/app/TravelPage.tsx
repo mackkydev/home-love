@@ -176,7 +176,7 @@ export default function TravelPage({ entries, language, today, selection, onSele
     {!trip ? trips.length ? <ul className="travel-trips">
       {trips.map((item) => <li className="feature-card travel-trip" key={item.id}>
         <button type="button" onClick={() => navigate({ id: item.id })}>
-          <TravelPhoto source={item.photo} alt=""/>
+            <span className="travel-trip-thumbnail">{item.photo ? <TravelPhoto source={item.photo} alt=""/> : <Icon name="luggage" size={34}/>}</span>
           <span><strong>{item.name}</strong><small>{dateText(item.date, language)}{item.calendar.end && item.calendar.end !== item.date ? ` – ${dateText(item.calendar.end, language)}` : ""}</small></span>
         </button>
       </li>)}

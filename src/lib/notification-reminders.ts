@@ -1,8 +1,9 @@
+import { reminderTimestamp, recordReminderKey, type RecordReminder } from "./household-assets";
 import { calendarOccurrenceDates } from "./calendar-recurrence";
 import type { CalendarInfo, TravelInfo } from "./travel";
 import { withMedicineDefaults, type MedicineSettings } from "./medicine-settings";
 
-export type ReminderEntry = { id: string; name: string; category?: string; kind: string; medicine?: { meals?: string[]; disabledMeals?: string[]; reminders?: { meal: string; time: string; message: string }[]; recipientIds?: string[] }; stock?: { quantity: number; dailyUse: number; alertDays?: number; unit: string; updatedAt?: string; autoDeduct?: boolean }; shopping?: { dueDate: string; completedAt?: string }; calendar?: CalendarInfo; travel?: TravelInfo };
+export type ReminderEntry = { id: string; name: string; category?: string; kind: string; reminder?: RecordReminder; medicine?: { meals?: string[]; disabledMeals?: string[]; reminders?: { meal: string; time: string; message: string }[]; recipientIds?: string[] }; stock?: { quantity: number; dailyUse: number; alertDays?: number; unit: string; updatedAt?: string; autoDeduct?: boolean }; shopping?: { dueDate: string; completedAt?: string }; calendar?: CalendarInfo; travel?: TravelInfo };
 export type DueReminder = { key: string; title: string; body: string; url: string };
 
 // Match the scheduler's Thai wall-clock times on every device and server timezone.
@@ -20,6 +21,10 @@ export function dueFor(entry: ReminderEntry, now: Date, settings?: MedicineSetti
     const timestamp = Date.parse(`${date}T${time || "09:00"}:00+07:00`) - minutesBefore * 60_000;
     if (timestamp <= nowMs && timestamp > windowStart) due.push({ key, title, body, url: `/?item=${encodeURIComponent(entry.id)}${occurrenceDate ? `&occurrence=${occurrenceDate}` : ""}` });
   };
+  if (entry.reminder) {
+    const timestamp = reminderTimestamp(entry.reminder);
+    if (timestamp <= nowMs && timestamp > windowStart) due.push({ key: recordReminderKey(entry.id, entry.reminder), title: entry.name, body: entry.reminder.message || "ถึงวันแจ้งเตือนที่กำหนด", url: `/?item=${encodeURIComponent(entry.id)}` });
+  }
   if (entry.kind === "item") {
     // A delayed run just after midnight must also recover the previous day's dose.
     for (const date of new Set([bangkokDate(windowStart), today])) {

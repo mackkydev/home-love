@@ -4,8 +4,23 @@ import { loadTs } from './load-ts.mjs';
 
 const recurrence = loadTs('src/lib/calendar-recurrence.ts', {});
 const medicineSettings = loadTs('src/lib/medicine-settings.ts', {});
-const { dueFor, bangkokDate, runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': recurrence, './medicine-settings': medicineSettings });
+const { dueFor, bangkokDate, runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': recurrence, './medicine-settings': medicineSettings, './household-assets': loadTs('src/lib/household-assets.ts', {}) });
 const medicine = { id: 'dose', kind: 'item', name: 'Vitamin', medicine: { reminders: [{ meal: 'morning', time: '08:00', message: '' }] } };
+
+test('vehicle, house topics, and documents alert once in the delivery window with a record deep link', () => {
+  for (const category of ['ข้อมูลรถ', 'ข้อมูลบ้าน', 'เอกสาร']) {
+    const entry = { id: 'record/a', kind: 'note', category, name: 'Renew insurance', reminder: { date: '2026-12-04', time: '00:02', message: 'Renew today' } };
+    assert.equal(dueFor(entry, new Date('2026-12-03T17:01:59Z')).length, 0);
+    const [reminder] = dueFor(entry, new Date('2026-12-03T17:02:00Z'));
+    assert.equal(reminder.key, 'record/a:record:2026-12-04:00:02');
+    assert.equal(reminder.url, '/?item=record%2Fa');
+    assert.equal(reminder.body, 'Renew today');
+    assert.deepEqual(dueFor(entry, new Date('2026-12-03T17:06:59Z')), [reminder]);
+    assert.equal(dueFor(entry, new Date('2026-12-03T17:07:00Z')).length, 0);
+    assert.equal(dueFor({ ...entry, reminder: undefined }, new Date('2026-12-03T17:02:00Z')).length, 0);
+    assert.equal(dueFor({ ...entry, reminder: { date: '2026-02-30', time: '09:00' } }, new Date('2026-03-02T02:00:00Z')).length, 0);
+  }
+});
 
 test('medicine uses Thai scheduled time, never early, with a five-minute catch-up window', () => {
   assert.equal(dueFor(medicine, new Date('2026-11-27T00:59:59.999Z')).length, 0);

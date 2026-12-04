@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadTs } from './load-ts.mjs';
 
 const medicineSettings = loadTs('src/lib/medicine-settings.ts', {});
-const { runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': {}, './medicine-settings': medicineSettings });
+const { runConcurrent } = loadTs('src/lib/notification-reminders.ts', { './calendar-recurrence': {}, './medicine-settings': medicineSettings, './household-assets': loadTs('src/lib/household-assets.ts', {}) });
 function setup({ claimError, sendError, disabledCategory = false } = {}) {
   const calls = [], claims = new Set();
   const entry = { id: 'dose', category: 'ยาและสุขภาพ', kind: 'item', medicine: { recipientIds: ['chosen'] } };
