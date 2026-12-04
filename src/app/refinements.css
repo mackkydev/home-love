@@ -182,7 +182,7 @@
 .purchase-edit-form .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 :is(.confirm-dialog,.confirmation-popup,.purchase-edit-dialog) :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 
-.startup-splash { position: fixed; inset: 0; z-index: 9000; min-height: 100dvh; overflow: hidden; background: #2c8fcd url('/startup-bg.jpg') center center/cover no-repeat; color: #fff; }
+.startup-splash { position: fixed; inset: 0; z-index: 9000; min-height: 100dvh; overflow: hidden; background: #2c8fcd url('/startup-bg.jpg?v=20261204-clean') center center/cover no-repeat; color: #fff; }
 .startup-splash-copy { position: absolute; top: 51%; left: 24px; right: 24px; max-width: 440px; margin: 0 auto; text-align: center; text-shadow: 0 1px 12px #144d8d44; }
 .startup-splash-eyebrow { display: block; font-size: 11px; letter-spacing: .2em; font-weight: 600; opacity: .8; margin-bottom: 9px; }
 .startup-splash h1 { font-size: clamp(19px,5vw,25px); line-height: 1.5; font-weight: 650; margin: 0; }

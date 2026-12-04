@@ -25,3 +25,16 @@ test('date filters include both endpoints and work with one open endpoint',()=>{
   assert.equal(withinDateRange('2026-12-03','2026-12-04',''),false);
   assert.equal(validTransferDate('2026-02-29'),false);
 });
+
+test('bank-style multiline labels fill fields and do not mistake fees or bank names for parties',()=>{
+  const slip='โอนเงินสำเร็จ\n4 ธ. ค. 69 19 : 42 : 10\nจาก\nธนาคารกสิกรไทย\nนาย ทดสอบ ต้นทาง\nxxx-x-12345-x\nไปยัง\nกรุงไทย\nนางสาว ทดสอบ ปลายทาง\nจำนวนเงิน\n1,250.75 บาท\nค่าธรรมเนียม\n0.00 บาท\nเลขที่ทำรายการ\n20261204ABC123456';
+  assert.deepEqual(parseSlipText(slip),{amount:1250.75,date:'2026-12-04',time:'19:42',sender:'นาย ทดสอบ ต้นทาง',receiver:'นางสาว ทดสอบ ปลายทาง',reference:'20261204ABC123456'});
+});
+
+test('unlabeled bank layouts, full month names and spaced OCR labels are recognized',()=>{
+  const result=parseSlipText('โอนสำเร็จ\n04 ธันวาคม 2569\nนาย ตัวอย่าง ต้นทาง\nนางสาว ตัวอย่าง ปลายทาง\n500.00\nจํา น ว น เ งิ น\n500.00 บาท\nเลขที่อ้างอิง: AB 1234 5678');
+  assert.equal(result.amount,500);assert.equal(result.date,'2026-12-04');assert.equal(result.sender,'นาย ตัวอย่าง ต้นทาง');assert.equal(result.receiver,'นางสาว ตัวอย่าง ปลายทาง');assert.equal(result.reference,'AB12345678');
+  assert.equal(parseSlipText('4 December 2026\nAmount 250 บาท').date,'2026-12-04');
+  assert.equal(parseSlipText('4 December 2026\nAmount 250 บาท').amount,250);
+  assert.equal(parseSlipText('1250.00\n50.00').amount,undefined);
+});

@@ -8,7 +8,7 @@ const { dueFor, bangkokDate, runConcurrent } = loadTs('src/lib/notification-remi
 const medicine = { id: 'dose', kind: 'item', name: 'Vitamin', medicine: { reminders: [{ meal: 'morning', time: '08:00', message: '' }] } };
 
 test('vehicle, house topics, and documents alert once in the delivery window with a record deep link', () => {
-  for (const category of ['ข้อมูลรถ', 'ข้อมูลบ้าน', 'เอกสาร']) {
+  for (const category of ['ข้อมูลรถ', 'ข้อมูลบ้าน', 'เอกสาร', 'โน้ต']) {
     const entry = { id: 'record/a', kind: 'note', category, name: 'Renew insurance', reminder: { date: '2026-12-04', time: '00:02', message: 'Renew today' } };
     assert.equal(dueFor(entry, new Date('2026-12-03T17:01:59Z')).length, 0);
     const [reminder] = dueFor(entry, new Date('2026-12-03T17:02:00Z'));

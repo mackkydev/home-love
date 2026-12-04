@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {parseSlipText,transferCategory,transferDirectionLabel,transferDuplicate,validTransferDate,withinDateRange,type TransferDirection,type TransferRecord,type TransferInfo} from "@/lib/transfers";
+import {slipFieldCount,transferCategory,transferDirectionLabel,transferDuplicate,validTransferDate,withinDateRange,type TransferDirection,type TransferRecord,type TransferInfo} from "@/lib/transfers";
 import {readSlip,slipImageHash} from "@/lib/slip-ocr";
 import {compressPhoto} from "@/lib/image-upload";
 import type {CardPresentation} from "@/lib/card-presentation";
 import Icon from "./Icon";
 import RecordListCard from "./RecordListCard";
+import MoneyPage from "./MoneyPage";
 import RecordAppearance from "./RecordAppearance";
 import ConfirmationPopup from "./ConfirmationPopup";
 import MediaPreview from "./MediaPreview";
@@ -19,13 +20,12 @@ export function TransferRow({entry,language,onOpen,onEdit,onRemove}:{entry:Trans
 }
 export default function TransferPage({entries,language,onAdd,onOpen,onEdit,onRemove}:{entries:Source[];language:Language;onAdd:()=>void;onOpen:(id:string)=>void;onEdit:(entry:TransferRecord)=>void;onRemove:(entry:TransferRecord)=>void}){
   const en=language==="en";const [direction,setDirection]=useState<TransferDirection|"all">("all");const [start,setStart]=useState("");const [end,setEnd]=useState("");
-  const records=entries.filter((entry):entry is TransferRecord=>Boolean(entry.transfer)).filter(entry=>(direction==="all"||entry.transfer.direction===direction)&&withinDateRange(entry.date,start,end)).sort((a,b)=>(b.date+b.transfer.time).localeCompare(a.date+a.transfer.time));
-  const totals=(type:TransferDirection)=>records.filter(e=>e.transfer.direction===type).reduce((sum,e)=>sum+e.transfer.amount,0);
-  return <section className="feature-page transfer-page"><header className="feature-heading"><h1>{en?"Transfers":transferCategory}</h1><button type="button" className="primary-button" onClick={onAdd}><Icon name="plus" size={18}/>{en?"Add transfer":"เพิ่มรายการโอน"}</button></header>
-    <div className="transfer-totals"><div><small>{en?"Received":"รับโอน"}</small><strong>฿{money(totals("incoming"))}</strong></div><div><small>{en?"Sent":"โอนจ่าย"}</small><strong>฿{money(totals("outgoing"))}</strong></div></div>
-    <div className="finance-date-filters"><label>{en?"Start date":"วันที่เริ่มต้น"}<input type="date" value={start} max={end||undefined} onChange={e=>setStart(e.target.value)}/></label><label>{en?"End date":"วันที่สิ้นสุด"}<input type="date" value={end} min={start||undefined} onChange={e=>setEnd(e.target.value)}/></label>{(start||end)&&<button type="button" className="secondary-button" onClick={()=>{setStart("");setEnd("");}}>{en?"Clear":"ล้าง"}</button>}</div>
-    <div className="filter-chips" role="group" aria-label={en?"Transfer type":"ประเภทรายการโอน"}>{(["all","incoming","outgoing","internal"] as const).map(type=><button type="button" className={`filter-chip${direction===type?" selected":""}`} key={type} aria-pressed={direction===type} onClick={()=>setDirection(type)}>{type==="all"?(en?"All":"ทั้งหมด"):transferDirectionLabel(type,language)}</button>)}</div>
-    <div className="transfer-list">{records.length?records.map(entry=><TransferRow key={entry.id} entry={entry} language={language} onOpen={()=>onOpen(entry.id)} onEdit={()=>onEdit(entry)} onRemove={()=>onRemove(entry)}/>):<div className="empty-state"><Icon name="transfer" size={36}/><strong>{en?"No transfers in this period":"ยังไม่มีรายการโอนในช่วงนี้"}</strong><button type="button" className="primary-button" onClick={onAdd}><Icon name="plus"/>{en?"Add transfer":"เพิ่มรายการโอน"}</button></div>}</div></section>;
+  const period=entries.filter((entry):entry is TransferRecord=>Boolean(entry.transfer)).filter(entry=>withinDateRange(entry.date,start,end));
+  const records=period.filter(entry=>direction==="all"||entry.transfer.direction===direction).sort((a,b)=>(b.date+b.transfer.time).localeCompare(a.date+a.transfer.time));
+  const totals=(type:TransferDirection)=>period.filter(e=>e.transfer.direction===type).reduce((sum,e)=>sum+e.transfer.amount,0);
+  return <MoneyPage title={en?"Transfers":transferCategory} addLabel={en?"Add transfer":"เพิ่มรายการโอน"} icon="transfer" language={language} onAdd={onAdd} totals={[{label:en?"Received":"รับโอน",amount:totals("incoming")},{label:en?"Sent":"โอนจ่าย",amount:totals("outgoing")}]} start={start} end={end} onStart={setStart} onEnd={setEnd} empty={!records.length?(en?"No transfers in this period":"ยังไม่มีรายการโอนในช่วงนี้"):undefined} filters={<div className="filter-chips" role="group" aria-label={en?"Transfer type":"ประเภทรายการโอน"}>{(["all","incoming","outgoing","internal"] as const).map(type=><button type="button" className={`filter-chip${direction===type?" selected":""}`} key={type} aria-pressed={direction===type} onClick={()=>setDirection(type)}>{type==="all"?(en?"All":"ทั้งหมด"):transferDirectionLabel(type,language)}</button>)}</div>}>
+    {records.map(entry=><TransferRow key={entry.id} entry={entry} language={language} onOpen={()=>onOpen(entry.id)} onEdit={()=>onEdit(entry)} onRemove={()=>onRemove(entry)}/>)}
+  </MoneyPage>;
 }
 export function TransferDetail({entry,language,onEdit,onRemove}:{entry:TransferRecord;language:Language;onEdit:()=>void;onRemove:()=>void}){
   const t=entry.transfer,en=language==="en";
@@ -54,7 +54,7 @@ export function TransferEditor({entry,entries,language,today,ownerId,sharingAvai
     if(file.size>30*1024*1024){notify(en?"Choose an image smaller than 30 MB":"เลือกรูปที่มีขนาดไม่เกิน 30 MB","error");return;}
     abort.current?.abort();const controller=new AbortController();abort.current=controller;const current=++revision.current;setBusy(true);setProgress(0);setOcr(null);setImageHash(undefined);setAmount("");setDate("");setTime("");setSender("");setReceiver("");setReference("");
     let image:string|undefined;
-    try{image=await compressPhoto(file,1024*1024,{maxWidth:1800});if(revision.current!==current)return;setPhoto(image);const hash=await slipImageHash(file);if(revision.current!==current)return;setImageHash(hash);const data=await readSlip(file,setProgress,controller.signal);if(revision.current!==current)return;const parsed=parseSlipText(data.text);const result={text:data.text,confidence:data.confidence,hash};setOcr(result);setAmount(parsed.amount!==undefined?String(parsed.amount):"");setDate(parsed.date??"");setTime(parsed.time??"");setSender(parsed.sender??"");setReceiver(parsed.receiver??"");setReference(parsed.reference??"");
+    try{image=await compressPhoto(file,1024*1024,{maxWidth:1800});if(revision.current!==current)return;setPhoto(image);const hash=await slipImageHash(file);if(revision.current!==current)return;setImageHash(hash);const data=await readSlip(file,setProgress,controller.signal);if(revision.current!==current)return;const parsed=data.parsed;const result={text:data.text,confidence:data.confidence,hash};setOcr(result);setAmount(parsed.amount!==undefined?String(parsed.amount):"");setDate(parsed.date??"");setTime(parsed.time??"");setSender(parsed.sender??"");setReceiver(parsed.receiver??"");setReference(parsed.reference??"");
       const complete=parsed.amount!==undefined&&parsed.date&&parsed.time&&parsed.sender&&parsed.receiver&&parsed.reference&&data.confidence>=75;
       if(automatic&&complete){if(await save(build(parsed,image,result)))return;}notify(complete?(en?"Slip read. Review the details before saving.":"อ่านสลิปแล้ว กรุณาตรวจข้อมูลก่อนบันทึก"):(en?"Check and complete the fields read from this slip.":"กรุณาตรวจและเติมข้อมูลที่อ่านจากสลิปไม่ครบ"),"info");
     }catch{if(!controller.signal.aborted&&revision.current===current){setOcr(null);notify(en?"Automatic reading failed. You can enter the slip details manually.":"อ่านสลิปอัตโนมัติไม่สำเร็จ สามารถกรอกข้อมูลจากสลิปเองได้","error");}}
@@ -73,6 +73,7 @@ export function TransferEditor({entry,entries,language,today,ownerId,sharingAvai
     <label className="form-label">{en?"Time":"เวลา"}<input type="time" value={time} disabled={busy||saving} onChange={e=>setTime(e.target.value)}/></label>
     <label className="form-label">{en?"Sender":"ผู้โอน"}<input value={sender} disabled={busy||saving} maxLength={160} onChange={e=>setSender(e.target.value)}/></label><label className="form-label">{en?"Receiver":"ผู้รับ"}<input value={receiver} disabled={busy||saving} maxLength={160} onChange={e=>setReceiver(e.target.value)}/></label>
     <label className="form-label">{en?"Transfer reference":"เลขอ้างอิงรายการ"}<input value={reference} disabled={busy||saving} maxLength={100} onChange={e=>setReference(e.target.value)}/></label><label className="form-label">{en?"Notes":"หมายเหตุ"}<textarea value={note} disabled={busy||saving} rows={3} onChange={e=>setNote(e.target.value)}/></label>
+    {ocr&&<p className="transfer-ocr-summary" role="status">{en?`Read ${slipFieldCount({amount:amount?Number(amount):undefined,date,time,sender,receiver,reference})} of 6 fields. Review the image and correct any missing or inaccurate details.`:`อ่านได้ ${slipFieldCount({amount:amount?Number(amount):undefined,date,time,sender,receiver,reference})} จาก 6 ช่อง กรุณาเทียบกับรูปสลิป แล้วแก้ข้อมูลที่คลาดเคลื่อนหรือยังว่างก่อนบันทึก`}</p>}
     {ocr&&<details><summary>{en?"Text read from slip":"ข้อความที่อ่านจากสลิป"}</summary><pre className="transfer-ocr-text">{ocr.text}</pre></details>}
     <RecordAppearance entry={{photo,cardPresentation:presentation}} icon="transfer" language={language} onChange={setPresentation}/>
     <div className="modal-actions"><button type="button" className="secondary-button" disabled={saving} onClick={onCancel}>{en?"Cancel":"ยกเลิก"}</button><button type="submit" className="primary-button" disabled={busy||saving}><Icon name="check"/>{en?"Save":"บันทึก"}</button></div>

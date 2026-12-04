@@ -338,7 +338,7 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
           label={ui("อัปโหลดโลโก้", "Upload logo")} language={language} aspect={1} maxWidth={128} maxBytes={maxVaultLogoBytes}/>
         <div className="feature-actions"><button type="submit" className="primary-button" disabled={busy}><Icon name="check" size={16}/>{ui("บันทึกเข้าคลัง", "Save to vault")}</button><button type="button" className="secondary-button" disabled={busy} onClick={() => setDraft(null)}><Icon name="close" size={16}/>{ui("ยกเลิก", "Cancel")}</button></div>
       </form>}
-      {!session.records.length && !draft && <p className="feature-card">{ui("ยังไม่มีรหัสผ่านในคลัง", "Your vault is empty.")}</p>}
+      {!session.records.length && !draft && <div className="empty-state"><span><Icon name="lock" size={30}/></span><strong>{ui("ยังไม่มีรหัสผ่านในคลัง", "Your vault is empty.")}</strong><button type="button" className="primary-button" disabled={busy} onClick={() => {setDraft(emptyRecord);setRevealed(null);setRemoveId(null);setError("");}}><Icon name="plus" size={17}/>{ui("เพิ่มรหัสผ่าน", "Add login")}</button></div>}
       <ul className="vault-records">
         {session.records.map((item) => {
           const href = externalWebUrl(item.link);

@@ -1,6 +1,8 @@
 "use client";
+import {parseSlipText,slipFieldCount,type ParsedSlip} from "./transfers";
+import {prepareSlipImage} from "./slip-image";
 type Progress = (progress:number)=>void;
-type OcrWorker = { recognize:(image:File)=>Promise<{data:{text:string;confidence:number}}> ; terminate:()=>Promise<void> };
+type OcrWorker = { recognize:(image:HTMLCanvasElement)=>Promise<{data:{text:string;confidence:number}}> ; setParameters:(params:Record<string,string>)=>Promise<unknown>; terminate:()=>Promise<void> };
 type TesseractApi = {createWorker:(languages:string[],oem:number,options:{workerPath:string;corePath:string;logger:(message:{progress?:number})=>void})=>Promise<OcrWorker>};
 let loading:Promise<TesseractApi>|undefined;
 function loadOcr():Promise<TesseractApi>{
@@ -12,14 +14,24 @@ function loadOcr():Promise<TesseractApi>{
     script.onerror=()=>{script.remove();reject(new Error("OCR download failed"));};document.head.appendChild(script);
   }).catch(error=>{loading=undefined;throw error;});return loading;
 }
-export async function readSlip(file:File,onProgress:Progress,signal:AbortSignal){
+export async function readSlip(file:File,onProgress:Progress,signal:AbortSignal):Promise<{text:string;confidence:number;parsed:ParsedSlip}>{
   const api=await loadOcr();if(signal.aborted)throw new DOMException("Cancelled","AbortError");
-  let worker:OcrWorker|undefined;
-  const cancel=()=>{void worker?.terminate();};signal.addEventListener("abort",cancel,{once:true});
+  let worker:OcrWorker|undefined,phase=0,lastProgress=0;
+  const cancel=()=>{void worker?.terminate().catch(()=>{});};signal.addEventListener("abort",cancel,{once:true});
   try{
-    worker=await api.createWorker(["tha","eng"],1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",logger:message=>{if(!signal.aborted)onProgress(Math.round((message.progress??0)*100));}});
-    if(signal.aborted)throw new DOMException("Cancelled","AbortError");
-    const {data}=await worker.recognize(file);if(signal.aborted)throw new DOMException("Cancelled","AbortError");return data;
+    const image=await prepareSlipImage(file);if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+    worker=await api.createWorker(["tha","eng"],1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",logger:message=>{const p=Math.round((message.progress??0)*(phase===0?25:phase===1?45:25)+(phase===0?0:phase===1?25:70));lastProgress=Math.max(lastProgress,p);if(!signal.aborted)onProgress(lastProgress);}});
+    if(signal.aborted)throw new DOMException("Cancelled","AbortError");phase=1;
+    await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",user_defined_dpi:"300"});
+    const first=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const firstParsed=parseSlipText(first.text);
+    if(slipFieldCount(firstParsed)===6&&first.confidence>=80){onProgress(100);return {...first,parsed:firstParsed};}
+    phase=2;await worker.setParameters({tessedit_pageseg_mode:"6"});
+    const second=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const secondParsed=parseSlipText(second.text),preferSecond=slipFieldCount(secondParsed)>slipFieldCount(firstParsed)||slipFieldCount(secondParsed)===slipFieldCount(firstParsed)&&second.confidence>first.confidence;
+    const primary=preferSecond?second:first,parsed={...(preferSecond?secondParsed:firstParsed)},fallback=preferSecond?firstParsed:secondParsed;
+    for(const key of ["amount","date","time","sender","receiver","reference"] as const){if(parsed[key]===undefined&&fallback[key]!==undefined)Object.assign(parsed,{[key]:fallback[key]});}
+    onProgress(100);return {...primary,confidence:Math.min(first.confidence,second.confidence),parsed};
   }finally{signal.removeEventListener("abort",cancel);await worker?.terminate().catch(()=>{});}
 }
 export async function slipImageHash(file:File){const bytes=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,"0")).join("");}

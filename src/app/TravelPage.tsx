@@ -6,6 +6,7 @@ import { isInTrip, isTravelRecord, travelSelection, type CalendarInfo, type Trav
 import { externalWebUrl } from "@/lib/web-url";
 import PhotoCropField from "./PhotoCropField";
 import Icon from "./Icon";
+import EmptyState from "./EmptyState";
 import RecordListCard from "./RecordListCard";
 import RecordAppearance from "./RecordAppearance";
 import ConfirmationPopup from "./ConfirmationPopup";
@@ -179,7 +180,7 @@ export default function TravelPage({ entries, language, today, selection, onSele
       relatedDates={tripStops.map((stop) => stop.date)} language={language} onSave={save} onCancel={() => setEditor(null)}/>}
     {!trip ? trips.length ? <ul className="travel-trips">
       {trips.map(item => <li key={item.id}><RecordListCard entry={item} title={item.name} icon="luggage" category={ui("แผนเดินทาง", "Travel planner")} language={language} lines={[{icon:"calendar",text:dateText(item.date,language)+(item.calendar.end && item.calendar.end !== item.date ? " – "+dateText(item.calendar.end,language):"")},...(item.travel.details ? [{icon:"file",text:item.travel.details}]:[])]} onOpen={() => navigate({id:item.id})}><button type="button" className="row-icon-button edit-icon-button" onClick={() => setEditor({kind:"trip",entry:item})} aria-label={ui("แก้ไข", "Edit")} title={ui("แก้ไข", "Edit")}><Icon name="edit" size={16}/></button><button type="button" className="row-icon-button delete-icon-button" onClick={() => setRemoving(item)} aria-label={ui("ลบ", "Delete")} title={ui("ลบ", "Delete")}><Icon name="trash" size={16}/></button></RecordListCard></li>)}
-    </ul> : !editor && <p className="feature-card">{ui("ยังไม่มีแผนเดินทาง", "No trips planned yet.")}</p> : <>
+    </ul> : !editor && <EmptyState icon="luggage" title={ui("ยังไม่มีแผนเดินทาง","No trips planned yet.")} action={ui("เพิ่มแผนเดินทาง","Add trip")} onAction={()=>setEditor({kind:"trip"})}/> : <>
       <article className="feature-card travel-overview">
         {trip.photo && <MediaPreview source={trip.photo} name={trip.name} language={language} className="travel-cover-preview"/>}
         <div><h2>{trip.name}</h2><p>{dateText(trip.date, language)}{tripInfo?.startTime && " " + tripInfo.startTime}
@@ -208,7 +209,7 @@ export default function TravelPage({ entries, language, today, selection, onSele
             const past = Date.parse(`${stop.date}T${stop.travel.endTime || stop.calendar.time}:00+07:00`) < now;
             return <li key={stop.id}><RecordListCard entry={stop} title={stop.name} icon="map" category={past ? ui("ผ่านแล้ว", "Passed") : ui("จุดแวะ", "Trip stop")} language={language} lines={[{icon:"clock",text:stop.calendar.time+(stop.travel.endTime ? " – "+stop.travel.endTime:"")},...(stop.travel.details ? [{icon:"file",text:stop.travel.details}]:[])]} onOpen={() => setStopDetailId(stop.id)}>{location && <a className="secondary-button" href={location} target="_blank" rel="noopener noreferrer"><Icon name="map" size={16}/>{ui("เปิดแผนที่", "Open map")}</a>}<div className="record-management"><button type="button" className="row-icon-button edit-icon-button" onClick={() => setEditor({kind:"stop",entry:stop})} aria-label={ui("แก้ไข", "Edit")} title={ui("แก้ไข", "Edit")}><Icon name="edit" size={16}/></button><button type="button" className="row-icon-button delete-icon-button" onClick={() => setRemoving(stop)} aria-label={ui("ลบ", "Delete")} title={ui("ลบ", "Delete")}><Icon name="trash" size={16}/></button></div></RecordListCard></li>;
           })}
-        </ol> : <p className="feature-card">{ui("ยังไม่มีสถานที่ในวันนี้", "No stops planned for this day.")}</p>}
+        </ol> : <EmptyState icon="map" title={ui("ยังไม่มีสถานที่ในวันนี้","No stops planned for this day.")} action={ui("เพิ่มสถานที่","Add stop")} onAction={()=>setEditor({kind:"stop"})}/>}
         </div>
       </section>
     </>}

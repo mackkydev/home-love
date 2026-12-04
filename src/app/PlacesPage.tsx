@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { isPlaceRecord, placeGroups, placePhotoMaxBytes, placesCategory, type PlaceGroup, type PlaceRecord } from "@/lib/places";
 import { externalWebUrl } from "@/lib/web-url";
 import Icon from "./Icon";
+import EmptyState from "./EmptyState";
 import RecordListCard from "./RecordListCard";
 import RecordAppearance from "./RecordAppearance";
 import PhotoCropField from "./PhotoCropField";
@@ -54,7 +55,7 @@ export default function PlacesPage({ entries, language, onAdd, onOpen, onStar }:
     </nav>
     {places.length ? <div className="place-list">
       {places.map((entry) => <PlaceRow key={entry.id} entry={entry} language={language} onOpen={onOpen} onStar={onStar}/>)}
-    </div> : <p className="feature-card">{en ? "No places in this category yet." : "ยังไม่มีสถานที่ในหมวดนี้"}</p>}
+    </div> : <EmptyState icon="star" title={en?"No places in this category yet.":"ยังไม่มีสถานที่ในหมวดนี้"} action={en?"Add place":"เพิ่มสถานที่"} onAction={()=>onAdd(group==="all"?undefined:group)}/>}
   </section>;
 }
 

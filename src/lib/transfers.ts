@@ -19,21 +19,67 @@ export function transferDuplicate(entries: readonly {id:string;transfer?:Transfe
 }
 
 export type ParsedSlip = { amount?: number; date?: string; time?: string; sender?: string; receiver?: string; reference?: string };
+function slipLabel(words:string[]) {
+  return words.map(word=>Array.from(word).map(char=>/[A-Za-z]/.test(char)?char:char.replace(/[.*+?^$\{}()[\]|]/g,"\\$&")).join("\\s*")).join("|");
+}
 export function parseSlipText(raw: string): ParsedSlip {
-  const text=raw.replace(/[๐-๙]/g,c=>String(c.charCodeAt(0)-0xe50)).replace(/\r/g,"");
-  const result: ParsedSlip={};
-  const lines=text.split("\n").map(line=>line.trim()).filter(Boolean);
-  const amountPatterns=[/(?:จำนวนเงิน|ยอดเงิน|ยอดโอน|amount|total)\s*[:：]?\s*(?:THB|฿)?\s*([\d,]+\.\d{2})(?:\s*(?:บาท|THB))?/i,/(?:฿|THB)\s*([\d,]+\.\d{2})/i,/([\d,]+\.\d{2})\s*(?:บาท|THB)/i];
-  for(const pattern of amountPatterns){const m=text.match(pattern);if(m){const n=Number(m[1].replaceAll(",",""));if(Number.isFinite(n)&&n>0&&n<1e12){result.amount=n;break;}}}
-  const numeric=text.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/);
-  const months=["มค","กพ","มีค","เมย","พค","มิย","กค","สค","กย","ตค","พย","ธค"];
-  const thai=text.match(/(\d{1,2})\s*(ม\.?ค\.?|ก\.?พ\.?|มี\.?ค\.?|เม\.?ย\.?|พ\.?ค\.?|มิ\.?ย\.?|ก\.?ค\.?|ส\.?ค\.?|ก\.?ย\.?|ต\.?ค\.?|พ\.?ย\.?|ธ\.?ค\.?)\s*(\d{2,4})/);
-  if(numeric||thai){const day=Number((numeric??thai)![1]);const month=numeric?Number(numeric[2]):months.indexOf(thai![2].replaceAll(".",""))+1;let year=Number((numeric??thai)![3]);if(year<100)year+=year>=60?2500:2000;if(year>2400)year-=543;const date=`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;if(validTransferDate(date))result.date=date;}
+  const text=raw.normalize("NFC").replace(/[๐-๙]/g,c=>String(c.charCodeAt(0)-0xe50)).replace(/\u0e4d\u0e32/g,"ำ").replace(/\r/g,"").replace(/[\u200b-\u200d\ufeff]/g,"").replace(/\u00a0/g," ");
+  const lines=text.split("\n").map(line=>line.trim()).filter(Boolean),result:ParsedSlip={};
+  const amountValue=(value:string)=>{
+    const m=value.match(/(?:^|[^\d])((?:\d{1,3}(?:[, ]\d{3})+|\d+)\s*[.]\s*\d{2})(?!\d)/);
+    if(!m)return undefined;const n=Number(m[1].replace(/[ ,]/g,""));return n>0&&n<1e12?n:undefined;
+  };
+  const amountLabel=new RegExp(slipLabel(["จำนวนเงิน","ยอดเงิน","ยอดโอน","จำนวน","amount","total"]),"i");
+  const fee=/ค่าธรรมเนียม|fee/i;
+  for(let i=0;i<lines.length;i++){
+    if(fee.test(lines[i]))continue;
+    if(amountLabel.test(lines[i])){
+      const nearby=lines.slice(i,i+3).filter(line=>!fee.test(line)).join(" ");
+      const n=amountValue(nearby);if(n!==undefined){result.amount=n;break;}
+      const integer=nearby.match(/(?:จำนวนเงิน|ยอดเงิน|ยอดโอน|amount|total)\s*[:：]?\s*(?:THB|฿)?\s*(\d[\d,]*)\s*(?:บาท|THB|฿)/i);
+      if(integer){const n=Number(integer[1].replaceAll(",",""));if(n>0&&n<1e12){result.amount=n;break;}}
+    }
+  }
+  if(result.amount===undefined){
+    for(let i=0;i<lines.length;i++){
+      if(fee.test(lines[i])||i>0&&fee.test(lines[i-1]))continue;
+      if(/บาท|THB|฿/i.test(lines[i])){const n=amountValue(lines.slice(Math.max(0,i-1),i+2).join(" "));if(n!==undefined){result.amount=n;break;}}
+    }
+  }
+  // Some bank slips print a large decimal amount without a currency or amount label.
+  if(result.amount===undefined){
+    const candidates=lines.filter((line,i)=>!fee.test(line)&&!(i>0&&fee.test(lines[i-1]))&&/^\s*[\d, ]+\s*\.\s*\d{2}\s*$/.test(line)).map(amountValue).filter((n):n is number=>n!==undefined);
+    if(new Set(candidates).size===1)result.amount=candidates[0];
+  }
+  const makeDate=(day:string,month:number,yearText:string)=>{
+    let year=Number(yearText);if(year<100)year+=year>=60?2500:2000;if(year>2400)year-=543;
+    const value=String(year)+"-"+String(month).padStart(2,"0")+"-"+day.padStart(2,"0");return validTransferDate(value)?value:undefined;
+  };
+  const numeric=text.match(/\b(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})\b/);
+  if(numeric)result.date=makeDate(numeric[1],Number(numeric[2]),numeric[3]);
+  const months=[["มค","มกราคม"],["กพ","กุมภาพันธ์"],["มีค","มีนาคม"],["เมย","เมษายน"],["พค","พฤษภาคม"],["มิย","มิถุนายน"],["กค","กรกฎาคม"],["สค","สิงหาคม"],["กย","กันยายน"],["ตค","ตุลาคม"],["พย","พฤศจิกายน"],["ธค","ธันวาคม"]];
+  if(!result.date)for(let month=0;month<months.length;month++){
+    const pattern=months[month].map(name=>Array.from(name).join("[.\\s]*")).join("|");
+    const m=text.match(new RegExp("(\\d{1,2})\\s*(?:"+pattern+")[.\\s]*(\\d{2,4})"));
+    if(m){result.date=makeDate(m[1],month+1,m[2]);break;}
+  }
+  if(!result.date){const english=text.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{2,4})\b/i);if(english)result.date=makeDate(english[1],["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(english[2].toLowerCase())+1,english[3]);}
   const iso=text.match(/\b20\d{2}-\d{2}-\d{2}\b/);if(iso&&validTransferDate(iso[0]))result.date=iso[0];
-  const time=text.match(/\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\b/);if(time)result.time=time[1].padStart(2,"0")+":"+time[2];
-  const party=(label:RegExp)=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(label);if(m){const value=(m[1]?.trim()||lines[i+1]||"").replace(/^[:：]\s*/,"");if(value&&value.length<160&&!/^\d/.test(value))return value;}}};
-  result.sender=party(/^(?:ผู้โอน|ชื่อผู้โอน|จาก|sender|from)\s*[:：]?\s*(.*)$/i);
-  result.receiver=party(/^(?:ผู้รับ|ชื่อผู้รับ|ไปยัง|ถึง|receiver|recipient|to)\s*[:：]?\s*(.*)$/i);
-  const ref=text.match(/(?:เลข(?:ที่|หมายเลข)?(?:รายการ|อ้างอิง)|รหัส(?:รายการ|อ้างอิง)|หมายเลขรายการ|transaction\s*(?:id|ref)|reference(?:\s*(?:no|id))?|transref)\s*[:：#]?\s*([A-Z0-9][A-Z0-9\-]{5,79})/i);if(ref)result.reference=ref[1];
+  const time=text.match(/\b([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?:\s*:\s*[0-5]\d)?\b/);if(time)result.time=time[1].padStart(2,"0")+":"+time[2];
+  const senderLabels=["ชื่อผู้โอน","ผู้โอนเงิน","ผู้โอน","โอนจาก","จากบัญชี","จาก","sender","from"];
+  const receiverLabels=["ชื่อผู้รับโอน","ชื่อผู้รับ","ผู้รับโอน","ผู้รับเงิน","ผู้รับ","ไปยังบัญชี","ไปยัง","ถึง","receiver","recipient","to"];
+  const label=(words:string[])=>new RegExp("^(?:"+slipLabel(words)+")\\s*[:：]?\\s*(.*)$","i");
+  const anyLabel=new RegExp("^(?:"+slipLabel([...senderLabels,...receiverLabels,"จำนวนเงิน","เลขที่รายการ","เลขอ้างอิง","ค่าธรรมเนียม"])+")","i");
+  const isBank=(value:string)=>/^(?:ธนาคาร|กสิกรไทย|ไทยพาณิชย์|กรุงไทย|กรุงเทพ|กรุงศรี|ทหารไทย|ออมสิน|พร้อมเพย์|K[ -]?PLUS|KASIKORN|SCB|Krungthai|Bangkok Bank|PromptPay|ttb|bank\b)/i.test(value);
+  const isName=(value:string)=>value.length>=2&&value.length<160&&/[a-zก-๙]/i.test(value)&&!anyLabel.test(value)&&!isBank(value)&&!/^[-xX*\d\s.,/():]+$/.test(value)&&!/^\d/.test(value);
+  const party=(words:string[])=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(label(words));if(!m)continue;const inline=m[1]?.trim();if(inline&&isName(inline))return inline;for(let j=i+1;j<Math.min(lines.length,i+5);j++){if(anyLabel.test(lines[j]))break;if(isName(lines[j]))return lines[j];}}return undefined;};
+  result.sender=party(senderLabels);result.receiver=party(receiverLabels);
+  // Honorifics provide a safe fallback for unlabeled bank layouts; never guess a party from a bank name.
+  const names=lines.filter(value=>/^(?:นาย|นางสาว|นาง|น\.ส\.|Mr\.?\s|Mrs\.?\s|Ms\.?\s)/i.test(value)&&isName(value));
+  if(names.length===2){result.sender??=names[0];result.receiver??=names[1];}
+  const referenceLabel=new RegExp("(?:"+slipLabel(["หมายเลขอ้างอิง","เลขที่อ้างอิง","เลขอ้างอิง","เลขที่ทำรายการ","หมายเลขรายการ","เลขที่รายการ","รหัสรายการ","รหัสอ้างอิง","transaction id","transaction ref","reference no","reference id","reference","transref"])+")\\s*[:：#]?\\s*([A-Z0-9][A-Z0-9 \\-]{5,90})","i");
+  const ref=text.match(referenceLabel);if(ref){const value=ref[1].trim().replace(/\s/g,"");if(value.length>=6&&value.length<=80&&/\d/.test(value))result.reference=value;}
   return result;
 }
+
+export function slipFieldCount(parsed:ParsedSlip){return [parsed.amount,parsed.date,parsed.time,parsed.sender,parsed.receiver,parsed.reference].filter(value=>value!==undefined&&value!=="").length;}

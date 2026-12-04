@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTs } from './load-ts.mjs';
 const options = loadTs('src/lib/dropdown-options.ts',{});
-const { categoryDeletionState } = loadTs('src/lib/custom-categories.ts',{'./dropdown-options':options});
+const { categoryDeletionState,renameCategoryRecords } = loadTs('src/lib/custom-categories.ts',{'./dropdown-options':options});
 
 test('only empty custom categories can be deleted', () => {
   const categories=[{name:'สัตว์เลี้ยง'}];
@@ -10,6 +10,13 @@ test('only empty custom categories can be deleted', () => {
   assert.equal(categoryDeletionState(categories,[],'ยาและสุขภาพ').canDelete,false);
   assert.equal(categoryDeletionState(categories,[{category:'สัตว์เลี้ยง'}],'สัตว์เลี้ยง').canDelete,false);
   assert.equal(categoryDeletionState(categories,[{category:'เอกสาร'}],'สัตว์เลี้ยง').canDelete,true);
+});
+
+test('renaming a category retains its records and updates shopping references',()=>{
+  const source=[{category:'Pet care',name:'Food'},{category:'รายการที่ต้องซื้อ',shopping:{targetCategory:'PET CARE',quantity:2}},{category:'อื่น ๆ'}];
+  const result=renameCategoryRecords(source,'Pet care','สัตว์เลี้ยง');
+  assert.equal(result[0].category,'สัตว์เลี้ยง');assert.equal(result[1].shopping.targetCategory,'สัตว์เลี้ยง');assert.equal(result[1].shopping.quantity,2);assert.equal(result[2].category,'อื่น ๆ');
+  assert.equal(source[0].category,'Pet care');assert.equal(source[1].shopping.targetCategory,'PET CARE');
 });
 
 test('all records and shopping references must be removed before their custom category', () => {
