@@ -72,3 +72,60 @@ test('compatible OCR passes fill missing fields while keeping conservative confi
   assert.equal(result.confidence,85);
   assert.deepEqual(result.parsed,{amount:500,date:'2026-12-04',sender:'นาย ทดสอบ',receiver:'ผู้รับ ทดสอบ',reference:'ABC123456'});
 });
+
+// Synthetic names and numbers preserve the reported OCR layout without storing a real slip.
+const billText=`จ่ายบิลสําเร็จ
+I<+
+3 ธ.ค. 69 07:44 น.
+นาย ตัวอย่าง ก
+ธ.กสิกรไทย
+ง/
+XXX-X-X0000-x
+๐ ร้านค้าตัวอย่าง (ร้านกาแฟ | |
+โบราน)
+09999999999999999999
+เพห61
+จํานวน:
+25.00 un
+ง
+=
+[=]
+ค่าธรรมเนียม:
+0.00 บาท ก
+[=]:
+-—
+เลขที่รายการ::
+สแกน
+09999999999999เ12345 |
+ตรวจสอบสลิป`;
+
+test('bill payments map the single payer and wrapped merchant name into their fields',()=>{
+  const parsed=parseSlipText(billText);
+  assert.equal(parsed.sender,'นาย ตัวอย่าง ก');
+  assert.equal(parsed.receiver,'ร้านค้าตัวอย่าง (ร้านกาแฟ โบราน)');
+  assert.equal(parsed.amount,25);
+  assert.equal(parsed.date,'2026-12-03');
+  assert.equal(parsed.time,'07:44');
+});
+
+test('reference blocks skip scan instructions and punctuation without truncating OCR characters',()=>{
+  const parsed=parseSlipText(billText);
+  assert.equal(parsed.reference,'09999999999999เ12345');
+  assert.equal(parsed.requiresReview,true);
+  assert.equal(parseSlipText('เลขที่รายการ::\nสแกน\nABC123456789 |\nตรวจสอบสลิป').reference,'ABC123456789');
+  assert.equal(parseSlipText('เลขอ้างอิง\nสแกน\nค่าธรรมเนียม\n25.00 บาท\n1234567890').reference,undefined);
+});
+
+test('bill fallback does not guess roles from an unrelated single name or ambiguous payers',()=>{
+  assert.equal(parseSlipText('นาย ตัวอย่าง ก\nธ.กสิกรไทย').sender,undefined);
+  assert.equal(parseSlipText('จ่ายบิลสำเร็จ\nนาย ตัวอย่าง ก\nนาย ตัวอย่าง ข\nร้านค้าตัวอย่าง').sender,undefined);
+  const parsed=parseSlipText('จ่ายบิลสำเร็จ\nผู้โอน: ผู้จ่ายที่ระบุ\nผู้รับ: ร้านที่ระบุ\nนาย ตัวอย่าง ก\nร้านค้าตัวอย่าง');
+  assert.equal(parsed.sender,'ผู้จ่ายที่ระบุ');assert.equal(parsed.receiver,'ร้านที่ระบุ');
+});
+
+test('review flags survive combining OCR passes and prevent a confident result',()=>{
+  const reading={text:'bill',confidence:98,parsed:parseSlipText(billText)};
+  const combined=combineSlipReadings(reading,{...reading,confidence:96});
+  assert.equal(combined.parsed.requiresReview,true);
+  assert.equal(combined.confidence,0);
+});

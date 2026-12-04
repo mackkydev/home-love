@@ -18,7 +18,7 @@ export function transferDuplicate(entries: readonly {id:string;transfer?:Transfe
   return entries.find(entry=>entry.id!==candidate.id && entry.transfer && ((ref && entry.transfer.reference?.replace(/\s/g,"").toLowerCase()===ref) || (candidate.transfer.slipHash && entry.transfer.slipHash===candidate.transfer.slipHash)));
 }
 
-export type ParsedSlip = { amount?: number; date?: string; time?: string; sender?: string; receiver?: string; reference?: string };
+export type ParsedSlip = { amount?: number; date?: string; time?: string; sender?: string; receiver?: string; reference?: string; requiresReview?: boolean };
 function slipLabel(words:string[]) {
   return words.map(word=>{const pattern=Array.from(word).map(char=>/[A-Za-z]/.test(char)?char:char.replace(/[.*+?^$\{}()[\]|]/g,"\\$&")).join("\\s*");return /^[A-Za-z]/.test(word)?"\\b"+pattern+"\\b":pattern;}).join("|");
 }
@@ -70,17 +70,49 @@ export function parseSlipText(raw: string): ParsedSlip {
   const time=text.match(/\b([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?:\s*:\s*[0-5]\d)?\b/);if(time)result.time=time[1].padStart(2,"0")+":"+time[2];
   const senderLabels=["ชื่อผู้โอน","ผู้โอนเงิน","ผู้โอน","โอนจาก","จากบัญชี","จาก","sender","from"];
   const receiverLabels=["ชื่อผู้รับโอน","ชื่อผู้รับ","ผู้รับโอน","ผู้รับเงิน","ผู้รับ","ไปยังบัญชี","ไปยัง","ถึง","receiver","recipient","to"];
+  const referenceLabels=["หมายเลขอ้างอิง","เลขที่อ้างอิง","เลขอ้างอิงรายการ","เลขอ้างอิง","เลขที่ทำรายการ","หมายเลขรายการ","เลขที่รายการ","รหัสรายการ","รหัสอ้างอิง","transaction id","transaction ref","reference no","reference id","reference","transref"];
   const label=(words:string[])=>new RegExp("^(?:"+slipLabel(words)+")\\s*[:：]?\\s*(.*)$","i");
-  const anyLabel=new RegExp("^(?:"+slipLabel([...senderLabels,...receiverLabels,"จำนวนเงิน","ยอดเงิน","ยอดโอน","เลขที่รายการ","เลขอ้างอิง","หมายเลขอ้างอิง","ค่าธรรมเนียม","วันที่","เวลา","amount","total","fee","reference","transaction id","transaction ref","date","time"])+")","i");
+  const anyLabel=new RegExp("^(?:"+slipLabel([...senderLabels,...receiverLabels,...referenceLabels,"จำนวนเงิน","จำนวน","ยอดเงิน","ยอดโอน","ค่าธรรมเนียม","วันที่","เวลา","amount","total","fee","date","time"])+")","i");
   const isBank=(value:string)=>/^(?:ธนาคาร|กสิกรไทย|ไทยพาณิชย์|กรุงไทย|กรุงเทพ|กรุงศรี|ทหารไทย|ออมสิน|พร้อมเพย์|K[ -]?PLUS|KASIKORN|SCB|Krungthai|Bangkok Bank|PromptPay|ttb|bank\b)/i.test(value);
   const isName=(value:string)=>value.length>=2&&value.length<160&&/[a-zก-๙]/i.test(value)&&!anyLabel.test(value)&&!isBank(value)&&!/^[-xX*\d\s.,/():]+$/.test(value)&&!/^\d/.test(value);
   const party=(words:string[])=>{for(let i=0;i<lines.length;i++){const m=lines[i].match(label(words));if(!m)continue;const inline=m[1]?.trim();if(inline&&isName(inline))return inline;for(let j=i+1;j<Math.min(lines.length,i+5);j++){if(anyLabel.test(lines[j]))break;if(isName(lines[j]))return lines[j];}}return undefined;};
   result.sender=party(senderLabels);result.receiver=party(receiverLabels);
   // Honorifics provide a safe fallback for unlabeled bank layouts; never guess a party from a bank name.
   const names=lines.filter(value=>/^(?:นาย|นางสาว|นาง|น\.ส\.|Mr\.?\s|Mrs\.?\s|Ms\.?\s)/i.test(value)&&isName(value));
-  if(names.length===2){result.sender??=names[0];result.receiver??=names[1];}
-  const referenceLabel=new RegExp("(?:"+slipLabel(["หมายเลขอ้างอิง","เลขที่อ้างอิง","เลขอ้างอิง","เลขที่ทำรายการ","หมายเลขรายการ","เลขที่รายการ","รหัสรายการ","รหัสอ้างอิง","transaction id","transaction ref","reference no","reference id","reference","transref"])+")\\s*[:：#]?\\s*([A-Z0-9][A-Z0-9 \\-]{5,90})","i");
-  const ref=text.match(referenceLabel);if(ref&&!anyLabel.test(ref[1].trim())){const value=ref[1].trim().replace(/\s/g,"");if(value.length>=6&&value.length<=80&&/\d/.test(value))result.reference=value;}
+  const billPayment=/จ่าย\s*บิล|ชำระ\s*(?:บิล|เงิน)|bill\s*payment/i.test(text);
+  if(names.length===2&&!billPayment){result.sender??=names[0];result.receiver??=names[1];}
+  // Bill receipts often show one payer and a merchant, without From/To labels.
+  if(billPayment){
+    const cleanName=(value:string)=>value.replace(/[|¦]/g,"").replace(/\s+/g," ").trim();
+    const merchantIndexes=lines.flatMap((line,index)=>/^(?:[0oO•●○◦]\s*)?(?:ร้านค้า|ร้าน|บริษัท|ห้างหุ้นส่วน)/.test(line)?[index]:[]);
+    if(merchantIndexes.length===1){
+      const index=merchantIndexes[0];
+      let merchant=cleanName(lines[index].replace(/^[0oO•●○◦]\s*/,""));
+      for(let j=index+1;j<Math.min(lines.length,index+3)&&merchant.split("(").length>merchant.split(")").length;j++){
+        const continuation=cleanName(lines[j]);if(!isName(continuation))break;merchant+=" "+continuation;
+      }
+      if(!result.receiver){result.receiver=merchant;result.requiresReview=true;}
+      const payers=names.filter(name=>lines.indexOf(name)<index);
+      if(!result.sender&&payers.length===1){result.sender=cleanName(payers[0]);result.requiresReview=true;}
+    }
+  }
+  const referenceLabel=new RegExp("^(?:"+slipLabel(referenceLabels)+")[\\s:：#|]*(.*)$","i");
+  const scanInstruction=/^(?:สแกน(?:เพื่อตรวจสอบสลิป)?|ตรวจสอบสลิป|scan(?:\s+to\s+verify)?|verify\s+slip)$/i;
+  for(let i=0;i<lines.length&&!result.reference;i++){
+    const match=lines[i].match(referenceLabel);if(!match)continue;
+    const block=[match[1],...lines.slice(i+1,i+7)];
+    for(const line of block){
+      const value=line.replace(/[|¦]/g,"").trim();
+      if(!value||scanInstruction.test(value)||!/[A-Za-zก-๙0-9]/.test(value))continue;
+      if(anyLabel.test(value))break;
+      const compact=value.replace(/\s/g,"");
+      if(!/^[A-Z0-9ก-๙-]{6,80}$/i.test(compact)||!/[0-9]/.test(compact))break;
+      result.reference=compact;
+      // Preserve unexpected Thai OCR glyphs instead of guessing replacement digits.
+      if(/[ก-๙]/.test(compact))result.requiresReview=true;
+      break;
+    }
+  }
   return result;
 }
 
@@ -97,5 +129,6 @@ export function combineSlipReadings(first:SlipReading,second:SlipReading):SlipRe
     else if(b!==undefined&&b!==""&&a!==b)conflict=true;
   }
   // Conflicting names or numbers must be reviewed before automatic saving.
-  return {...primary,parsed,confidence:conflict?0:Math.min(first.confidence,second.confidence)};
+  if(first.parsed.requiresReview||second.parsed.requiresReview)parsed.requiresReview=true;
+  return {...primary,parsed,confidence:conflict||parsed.requiresReview?0:Math.min(first.confidence,second.confidence)};
 }

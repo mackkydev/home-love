@@ -25,7 +25,7 @@ export async function readSlip(file:File,onProgress:Progress,signal:AbortSignal)
     await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",user_defined_dpi:"300"});
     const first=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
     const firstParsed=parseSlipText(first.text);
-    if(slipFieldCount(firstParsed)===6&&first.confidence>=80){onProgress(100);return {...first,parsed:firstParsed};}
+    if(slipFieldCount(firstParsed)===6&&first.confidence>=80&&!firstParsed.requiresReview){onProgress(100);return {...first,parsed:firstParsed};}
     phase=2;await worker.setParameters({tessedit_pageseg_mode:"6"});
     const second=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
     const result=combineSlipReadings({...first,parsed:firstParsed},{...second,parsed:parseSlipText(second.text)});
