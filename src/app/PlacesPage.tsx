@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { isPlaceRecord, placeGroups, placePhotoMaxBytes, placesCategory, type PlaceGroup, type PlaceRecord } from "@/lib/places";
 import { externalWebUrl } from "@/lib/web-url";
 import Icon from "./Icon";
+import RecordListCard from "./RecordListCard";
 import PhotoCropField from "./PhotoCropField";
 
 type Language = "th" | "en";
@@ -30,15 +31,7 @@ function PlaceStar({ entry, language, onStar }: { entry: PlaceRecord; language: 
 
 export function PlaceRow({ entry, language, onOpen, onStar }: { entry: PlaceRecord; language: Language; onOpen: PlaceAction; onStar: PlaceAction }) {
   const group = placeGroups.find((item) => item.id === entry.place.group);
-  return <article className="feature-card place-row">
-    <button type="button" className="place-row-open" onClick={() => onOpen(entry.id)}>
-      <span className="place-thumbnail">
-        <Icon name={group?.icon ?? "star"} size={22}/>
-      </span>
-      <span className="place-row-copy"><strong>{entry.name}</strong><small>{groupLabel(entry.place.group, language)}</small></span>
-    </button>
-    <PlaceStar entry={entry} language={language} onStar={onStar}/>
-  </article>;
+  return <RecordListCard entry={entry} title={entry.name} icon={group?.icon ?? "star"} category={groupLabel(entry.place.group,language)} language={language} lines={[...(entry.place.details ? [{icon:"file",text:entry.place.details}] : []), ...(entry.place.phone ? [{icon:"user",text:entry.place.phone}] : [])]} onOpen={() => onOpen(entry.id)}><PlaceStar entry={entry} language={language} onStar={onStar}/></RecordListCard>;
 }
 
 export default function PlacesPage({ entries, language, onAdd, onOpen, onStar }: {
@@ -121,7 +114,7 @@ export function PlaceEditor({ entry, initialGroup, language, today, onSave, onCa
     dialogRef.current?.close();
     onSave({
       id: entry?.id ?? crypto.randomUUID(), kind: "place", category: placesCategory,
-      name, date: entry?.date ?? today, actor: entry?.actor ?? "คุณ", photo: draft.photo,
+      name, date: entry?.date ?? today, actor: entry?.actor ?? "คุณ", photo: draft.photo, cardPresentation: entry?.cardPresentation,
       place: { group: draft.group, details: draft.details.trim() || undefined, phone: draft.phone.trim() || undefined, locationUrl, starred: entry?.place.starred ?? false },
     });
   };

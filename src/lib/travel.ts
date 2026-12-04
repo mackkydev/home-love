@@ -1,3 +1,4 @@
+import type { CardPresentation } from "./card-presentation";
 import type { CalendarRecurrence } from "./calendar-recurrence";
 
 export type CalendarInfo = {
@@ -27,6 +28,7 @@ export type TravelRecord = {
   kind: "calendar";
   calendar: CalendarInfo;
   travel: TravelInfo;
+  cardPresentation?: CardPresentation;
   photo?: string;
 };
 

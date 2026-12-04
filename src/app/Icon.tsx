@@ -1,6 +1,8 @@
 export default function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   const paths: Record<string, React.ReactNode> = {
+    "chevrons-down": <><path d="m6 7 6 5 6-5m-12 6 6 5 6-5"/></>,
+    "chevrons-up": <><path d="m6 17 6-5 6 5m-12-6 6-5 6 5"/></>,
     car: <><path d="m5 7 2-4h10l2 4 2 3v8H3v-8l2-3ZM5 7h14M3 14h18M6 18v3m12-3v3"/><path d="M6 11h2m8 0h2"/></>,
     undo: <><path d="M4 10h10a6 6 0 0 1 0 12h-3M4 10l5-5m-5 5 5 5"/></>,
     checklist: <><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 8 1 1 2-2m3 1h4m-10 7 1 1 2-2m3 1h4"/></>,

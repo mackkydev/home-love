@@ -1,3 +1,4 @@
+import type { CardPresentation } from "./card-presentation";
 export const placesCategory = "สถานที่ติดดาว";
 export const placePhotoMaxBytes = 500_000;
 
@@ -29,6 +30,7 @@ export type PlaceRecord = {
   kind: "place";
   date: string;
   actor: string;
+  cardPresentation?: CardPresentation;
   photo?: string;
   place: PlaceInfo;
 };

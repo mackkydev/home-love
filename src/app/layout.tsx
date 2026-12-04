@@ -5,6 +5,7 @@ import "./refinements.css";
 import "./interactions.css";
 import "./requested-updates.css";
 import "./reference-ui.css";
+import "./ui-consistency.css";
 import AccountAccessGate from "./AccountAccessGate";
 import AppStartupGate from "./AppStartupGate";
 import ToastProvider from "./ToastProvider";

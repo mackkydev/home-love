@@ -292,12 +292,17 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
   const creating = !saved && !backup;
   const title = ui("คลังรหัสผ่าน", "Password vault");
 
+  useEffect(() => {
+    const add = () => { if (session) { setDraft(emptyRecord); setRevealed(null); setRemoveId(null); setError(""); } else notify(language === "en" ? "Unlock the vault before adding a login" : "กรุณาปลดล็อกคลังรหัสผ่านก่อนเพิ่มข้อมูล", "info"); };
+    window.addEventListener("home-love:add", add); return () => window.removeEventListener("home-love:add", add);
+  }, [session, language, notify]);
   return <section className="feature-page vault-page">
     <header className="feature-heading">
       <div><h1>{title}</h1><p>{ui("เข้ารหัสและเก็บในเบราว์เซอร์นี้ · สำรองเป็นไฟล์เข้ารหัสได้", "Encrypted in this browser · Export an encrypted backup")}</p></div>
       <div className="feature-actions">{session && <button type="button" className="primary-button" disabled={busy} onClick={() => { setDraft(emptyRecord); setRevealed(null); setRemoveId(null); setError(""); }}><Icon name="plus" size={16}/>{ui("เพิ่ม", "Add")}</button>}{(clipboardState.status === "copied" || clipboardState.status === "blocked") && <button type="button" className="secondary-button" onClick={() => void passwordClipboard().clear()}><Icon name="trash" size={16}/>{ui("ล้างคลิปบอร์ด", "Clear clipboard")}</button>}{session && <button type="button" className="secondary-button" onClick={lock}><Icon name="lock" size={16}/>{ui("ล็อกคลัง", "Lock vault")}</button>}</div>
     </header>
     {error && <ErrorFeedback message={error}/>}
+    <p className="vault-security-note">{ui("*ระบบเข้ารหัสไม่มีใครรู้รหัสนอกจากตัวท่านเอง กรุณาจำรหัสให้ดี", "*This vault is encrypted. Only you know the password. Please keep it safe.")}</p>
     {saved === undefined ? <p role="status">{ui("กำลังเปิดคลัง…", "Loading vault…")}</p> : !available ? <ErrorFeedback message={ui("ต้องเปิดผ่าน HTTPS และอนุญาตให้เบราว์เซอร์จัดเก็บข้อมูล", "Use HTTPS and allow browser storage to open the vault.")}/> : !session ? <section className="feature-card vault-lock-card">
       <h2>{backup ? ui("กู้คืนจากไฟล์เข้ารหัส", "Restore an encrypted file") : creating ? ui("ตั้งรหัสหลัก", "Set a master passphrase") : ui("ปลดล็อกคลัง", "Unlock the vault")}</h2>
       <p>{creating ? ui("ตั้งข้อความสำหรับเข้าดูรหัสในคลังอย่างน้อย 16 ตัวอักษร ใช้ภาษาไทย ภาษาอังกฤษ ตัวเลข และเว้นวรรคได้ ถ้าลืมรหัสหลักจะเปิดไฟล์สำรองไม่ได้", "Set a master password of at least 16 characters to open your vault. You can use Thai or English letters, numbers, and spaces. You need it to open your backup.") : ui("คลังจะล็อกเมื่อสลับออกจากแอปหรือไม่มีการใช้งาน 2 นาที", "The vault locks when you leave the app or after two minutes of inactivity.")}</p>

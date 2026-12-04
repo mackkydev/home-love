@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { assetCategories, reminderTimestamp, type AssetRecord, type AssetType, type RecordReminder } from "@/lib/household-assets";
 import Icon from "./Icon";
+import RecordListCard from "./RecordListCard";
 import ConfirmationPopup from "./ConfirmationPopup";
 import PhotoCropField from "./PhotoCropField";
 import MediaPreview from "./MediaPreview";
@@ -13,27 +14,23 @@ type Source = Omit<AssetRecord, "kind"> & { kind: string };
 type Language = "th" | "en";
 export type AssetEditorTarget = { type: AssetType; entry?: AssetRecord; parentId?: string; householdId: string };
 
-export function AssetRow({ entry, language, onOpen }: { entry: Source; language: Language; onOpen: (id: string) => void }) {
+export function AssetRow({ entry, language, onOpen, onEdit, onDelete }: { entry: Source; language: Language; onOpen: (id: string) => void; onEdit?: () => void; onDelete?: () => void }) {
   const en = language === "en";
-  const fields = entry.asset?.fields.filter(field => field.detail.trim()).slice(0, 2) ?? [];
-  return <button type="button" className="asset-row" onClick={() => onOpen(entry.id)}>
-    <span className="asset-thumbnail">{entry.photo && !entry.photo.startsWith("storage:") ? <img src={entry.photo} alt=""/> : <Icon name={entry.asset?.type === "vehicle" ? "car" : entry.assetTopic ? "file" : "home"} size={36}/>}</span>
-    <span className="asset-row-copy"><strong>{entry.name}</strong>{fields.map(field => <small key={field.id}>{field.title} · {field.detail}</small>)}{entry.assetTopic && entry.note && <small className="asset-topic-excerpt">{entry.note}</small>}{entry.reminder && <small className="record-reminder-badge"><Icon name="bell" size={14}/>{new Date(`${entry.reminder.date}T00:00:00`).toLocaleDateString(en ? "en-GB" : "th-TH", { day: "numeric", month: "short", year: "numeric" })} · {entry.reminder.time}</small>}</span>
-    <Icon name="chevron" size={18}/>
-  </button>;
+  const lines = (entry.asset?.fields.filter(field => field.detail.trim()).map(field => ({icon:"file",text:field.title + " · " + field.detail})) ?? []);
+  if (entry.note) lines.push({icon:"file",text:entry.note});
+  if (entry.reminder) lines.push({icon:"bell",text:entry.reminder.date + " · " + entry.reminder.time});
+  return <RecordListCard entry={entry} title={entry.name} icon={entry.asset?.type === "vehicle" ? "car" : entry.assetTopic ? "file" : "home"} language={language} lines={lines} onOpen={() => onOpen(entry.id)}>{onEdit && <button type="button" className="secondary-button" onClick={onEdit}><Icon name="edit" size={16}/>{en ? "Edit" : "แก้ไข"}</button>}{onDelete && <button type="button" className="secondary-button" onClick={onDelete}><Icon name="trash" size={16}/>{en ? "Delete" : "ลบ"}</button>}</RecordListCard>;
 }
 
-export default function AssetsPage({ type, entries, language, onAdd, onOpen }: {
-  type: AssetType; entries: Source[]; language: Language; onAdd: () => void; onOpen: (id: string) => void;
+export default function AssetsPage({ type, entries, language, onAdd, onOpen, onEdit, onRemove }: {
+  type: AssetType; entries: Source[]; language: Language; onAdd: () => void; onOpen: (id: string) => void; onEdit: (entry: AssetRecord) => void; onRemove: (entry: AssetRecord) => void;
 }) {
-  const [search, setSearch] = useState("");
   const en = language === "en";
-  const assets = entries.filter(entry => entry.asset?.type === type && `${entry.name} ${entry.note ?? ""} ${entry.asset.fields.map(field => `${field.title} ${field.detail}`).join(" ")}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const assets = entries.filter(entry => entry.asset?.type === type);
   return <section className="feature-page assets-page">
     <header className="feature-heading"><h1>{en ? type === "vehicle" ? "Vehicles" : "House information" : assetCategories[type]}</h1><button type="button" className="primary-button" onClick={onAdd}><Icon name="plus" size={17}/>{en ? type === "vehicle" ? "Add vehicle" : "Add house" : type === "vehicle" ? "เพิ่มรถ" : "เพิ่มบ้าน"}</button></header>
-    <label className="asset-search"><Icon name="search" size={19}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={en ? "Search name or details" : "ค้นหาชื่อหรือรายละเอียด"}/></label>
-    <div className="asset-list">{assets.map(entry => <AssetRow key={entry.id} entry={entry} language={language} onOpen={onOpen}/>)}</div>
-    {!assets.length && <div className="empty-state"><span><Icon name={type === "vehicle" ? "car" : "home"} size={32}/></span><strong>{search ? en ? "No matching records" : "ไม่พบข้อมูลที่ค้นหา" : en ? "No records yet" : "ยังไม่มีข้อมูล"}</strong>{!search && <button type="button" className="primary-button" onClick={onAdd}><Icon name="plus" size={16}/>{en ? "Add information" : "เพิ่มข้อมูล"}</button>}</div>}
+    <div className="asset-list">{assets.map(entry => <AssetRow key={entry.id} entry={entry} language={language} onOpen={onOpen} onEdit={() => onEdit(entry as AssetRecord)} onDelete={() => onRemove(entry as AssetRecord)}/>)}</div>
+    {!assets.length && <div className="empty-state"><span><Icon name={type === "vehicle" ? "car" : "home"} size={32}/></span><strong>{en ? "No records yet" : "ยังไม่มีข้อมูล"}</strong><button type="button" className="primary-button" onClick={onAdd}><Icon name="plus" size={16}/>{en ? "Add information" : "เพิ่มข้อมูล"}</button></div>}
   </section>;
 }
 
@@ -54,7 +51,7 @@ export function AssetDetail({ entry, entries, language, onOpen, onEdit, onAddTop
       {entry.reminder && <div className="asset-reminder-summary"><Icon name="bell" size={18}/><div><strong>{en ? "Reminder" : "แจ้งเตือน"} · {entry.reminder.date} · {entry.reminder.time}</strong>{entry.reminder.message && <p>{entry.reminder.message}</p>}</div></div>}
       <div className="feature-actions"><button type="button" className="secondary-button" onClick={onEdit}><Icon name="edit" size={16}/>{en ? "Edit" : "แก้ไข"}</button><button type="button" className="danger-button" onClick={onDelete}><Icon name="trash" size={16}/>{en ? "Delete" : "ลบ"}</button></div>
     </article>
-    {entry.asset && <section><header className="section-heading"><div><h2>{en ? "Topics" : "หัวข้อข้อมูล"}</h2><p>{en ? "Records and reminders for this profile" : "รายละเอียดและการแจ้งเตือนของรายการนี้"}</p></div><button type="button" className="primary-button" onClick={onAddTopic}><Icon name="plus" size={16}/>{en ? "Add topic" : "เพิ่มหัวข้อ"}</button></header><div className="asset-list">{topics.map(topic => <AssetRow key={topic.id} entry={topic} language={language} onOpen={onOpen}/>)}</div>{!topics.length && <p className="feature-card">{en ? "Add topics such as insurance, tax, or maintenance." : "เพิ่มหัวข้อ เช่น ประกัน ภาษี หรือการบำรุงรักษา"}</p>}</section>}
+    {entry.asset && <section><header className="section-heading"><div><h2>{en ? "Details" : "รายละเอียด"}</h2><p>{en ? "Records and reminders for this profile" : "รายละเอียดและการแจ้งเตือนของรายการนี้"}</p></div><button type="button" className="primary-button" onClick={onAddTopic}><Icon name="plus" size={16}/>{en ? "Add topic" : "เพิ่มหัวข้อ"}</button></header><div className="asset-list">{topics.map(topic => <AssetRow key={topic.id} entry={topic} language={language} onOpen={onOpen}/>)}</div>{!topics.length && <p className="feature-card">{en ? "Add topics such as insurance, tax, or maintenance." : "เพิ่มหัวข้อ เช่น ประกัน ภาษี หรือการบำรุงรักษา"}</p>}</section>}
   </div>;
 }
 

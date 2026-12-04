@@ -6,6 +6,9 @@ import { isInTrip, isTravelRecord, travelSelection, type CalendarInfo, type Trav
 import { externalWebUrl } from "@/lib/web-url";
 import PhotoCropField from "./PhotoCropField";
 import Icon from "./Icon";
+import RecordListCard from "./RecordListCard";
+import RecordAppearance from "./RecordAppearance";
+import ConfirmationPopup from "./ConfirmationPopup";
 import ConfirmDialog from "./ConfirmDialog";
 import TripDateTabs from "./TripDateTabs";
 import MediaPreview from "./MediaPreview";
@@ -16,11 +19,6 @@ function dateText(date: string, language: Language) {
   return new Date(`${date}T00:00:00`).toLocaleDateString(language === "en" ? "en-GB" : "th-TH", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function TravelPhoto({ source, alt }: { source?: string; alt: string }) {
-  // Household photos use private signed URLs or local data URLs.
-  // eslint-disable-next-line @next/next/no-img-element
-  return source && !source.startsWith("storage:") ? <img src={source} alt={alt}/> : null;
-}
 
 function TravelEditor({ entry, trip, date, relatedDates, language, onSave, onCancel }: {
   entry?: TravelRecord;
@@ -70,7 +68,7 @@ function TravelEditor({ entry, trip, date, relatedDates, language, onSave, onCan
       category: "บันทึกแจ้งเตือน",
       kind: "calendar" as const,
       actor: entry?.actor ?? "คุณ",
-      photo: draft.photo,
+      photo: draft.photo, cardPresentation: entry?.cardPresentation,
     };
     const travelDetails = { endTime: draft.endTime || undefined, details: draft.details.trim() || undefined };
     if (trip) {
@@ -159,6 +157,9 @@ export default function TravelPage({ entries, language, today, selection, onSele
   const [editor, setEditor] = useState<{ kind: "trip" | "stop"; entry?: TravelRecord } | null>(null);
   const [removing, setRemoving] = useState<TravelRecord | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [stopDetailId, setStopDetailId] = useState<string | null>(null);
+  const stopDetail = tripStops.find(entry => entry.id === stopDetailId);
+  useEffect(() => { const add = () => { setRemoving(null); setEditor({kind: trip ? "stop" : "trip"}); }; window.addEventListener("home-love:add",add); return () => window.removeEventListener("home-love:add",add); }, [trip]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
   const navigate = (next: TravelSelection | null) => { setEditor(null); setRemoving(null); onSelect(next); };
   const addTrip = () => { navigate(null); setEditor({ kind: "trip" }); };
@@ -170,16 +171,12 @@ export default function TravelPage({ entries, language, today, selection, onSele
       {trip ? <button type="button" className="secondary-button" onClick={() => navigate(null)}><Icon name="luggage" size={16}/>{ui("ดูทุกการเดินทาง", "All trips")}</button>
         : <button type="button" className="primary-button" onClick={addTrip}><Icon name="plus" size={16}/>{ui("สร้างแผนเดินทาง", "Plan a trip")}</button>}
     </header>
+    {stopDetail && <ConfirmationPopup labelledBy="travel-stop-detail-title" onCancel={() => setStopDetailId(null)}><section className="feature-card item-info-dialog"><header className="section-heading"><h2 id="travel-stop-detail-title">{ui("รายละเอียด", "Details")}</h2><button type="button" className="icon-button" onClick={() => setStopDetailId(null)} aria-label={ui("ปิด", "Close")}><Icon name="close"/></button></header><h3>{stopDetail.name}</h3>{stopDetail.photo && <MediaPreview source={stopDetail.photo} name={stopDetail.name} language={language}/>}<p>{stopDetail.travel.details}</p><RecordAppearance entry={stopDetail} icon="map" language={language} onChange={cardPresentation => onSave({ ...stopDetail, cardPresentation })}/><div className="feature-actions"><button type="button" className="secondary-button" onClick={() => {setEditor({kind:"stop",entry:stopDetail});setStopDetailId(null);}}><Icon name="edit" size={16}/>{ui("แก้ไข", "Edit")}</button></div></section></ConfirmationPopup>}
     {removing && <ConfirmDialog title={ui("ยืนยันการลบ", "Confirm deletion")} confirmLabel={ui("ยืนยันลบ", "Delete")} cancelLabel={ui("ยกเลิก", "Cancel")} onCancel={() => setRemoving(null)} onConfirm={() => { onRemove(removing); navigate(removing.travel.kind === "trip" ? null : { id: removing.travel.tripId, date }); }}><strong>{removing.name}</strong><p>{removing.travel.kind === "trip" ? ui("ลบทริปพร้อมสถานที่และการแจ้งเตือนทั้งหมดในทริปนี้?", "Delete this trip and all of its stops and reminders?") : ui("ลบสถานที่นี้ออกจากแผนและปฏิทิน?", "Remove this stop from the trip and calendar?")}</p></ConfirmDialog>}
     {editor && (editor.kind === "trip" || trip) && <TravelEditor key={editor.entry?.id ?? editor.kind} entry={editor.entry} trip={editor.kind === "stop" ? trip : undefined} date={date}
       relatedDates={tripStops.map((stop) => stop.date)} language={language} onSave={save} onCancel={() => setEditor(null)}/>}
     {!trip ? trips.length ? <ul className="travel-trips">
-      {trips.map((item) => <li className="feature-card travel-trip" key={item.id}>
-        <button type="button" onClick={() => navigate({ id: item.id })}>
-            <span className="travel-trip-thumbnail">{item.photo ? <TravelPhoto source={item.photo} alt=""/> : <Icon name="luggage" size={34}/>}</span>
-          <span><strong>{item.name}</strong><small>{dateText(item.date, language)}{item.calendar.end && item.calendar.end !== item.date ? ` – ${dateText(item.calendar.end, language)}` : ""}</small></span>
-        </button>
-      </li>)}
+      {trips.map(item => <li key={item.id}><RecordListCard entry={item} title={item.name} icon="luggage" category={ui("แผนเดินทาง", "Travel planner")} language={language} lines={[{icon:"calendar",text:dateText(item.date,language)+(item.calendar.end && item.calendar.end !== item.date ? " – "+dateText(item.calendar.end,language):"")},...(item.travel.details ? [{icon:"file",text:item.travel.details}]:[])]} onOpen={() => navigate({id:item.id})}><button type="button" className="secondary-button" onClick={() => setEditor({kind:"trip",entry:item})}><Icon name="edit" size={16}/>{ui("แก้ไข", "Edit")}</button><button type="button" className="secondary-button" onClick={() => setRemoving(item)}><Icon name="trash" size={16}/>{ui("ลบ", "Delete")}</button></RecordListCard></li>)}
     </ul> : !editor && <p className="feature-card">{ui("ยังไม่มีแผนเดินทาง", "No trips planned yet.")}</p> : <>
       <article className="feature-card travel-overview">
         {trip.photo && <MediaPreview source={trip.photo} name={trip.name} language={language} className="travel-cover-preview"/>}
@@ -194,6 +191,7 @@ export default function TravelPage({ entries, language, today, selection, onSele
           </div>
         </div>
       </article>
+      <RecordAppearance entry={trip} icon="luggage" language={language} onChange={cardPresentation => onSave({ ...trip, cardPresentation })}/>
       <section className="travel-day">
         <div className="travel-day-bar">
           <h3><Icon name="calendar" size={18}/>{ui("แผนรายวัน", "Daily itinerary")}</h3>
@@ -206,20 +204,7 @@ export default function TravelPage({ entries, language, today, selection, onSele
             if (stop.travel.kind !== "stop") return null;
             const location = externalWebUrl(stop.calendar.locationUrl ?? "");
             const past = Date.parse(`${stop.date}T${stop.travel.endTime || stop.calendar.time}:00+07:00`) < now;
-            return <li className={`feature-card travel-stop${selection?.stopId === stop.id ? " selected" : ""}`} key={stop.id}>
-              <div className="travel-time"><span>{stop.calendar.time}{stop.travel.endTime ? ` – ${stop.travel.endTime}` : ""}</span>{past && <span className="travel-past">{ui("ผ่านแล้ว", "Passed")}</span>}</div>
-              <div className="travel-stop-content">
-                {stop.photo && <MediaPreview source={stop.photo} name={stop.name} language={language} className="travel-stop-preview"/>}
-                <h3>{stop.name}</h3>
-                {stop.travel.details && <p>{stop.travel.details}</p>}
-                {stop.travel.contact && <p><strong>{ui("ติดต่อ", "Contact")}</strong> {stop.travel.contact}</p>}
-                <div className="feature-actions">
-                  {location && <a className="secondary-button" href={location} target="_blank" rel="noopener noreferrer"><Icon name="map" size={16}/>{ui("เปิดแผนที่", "Open map")}<Icon name="external" size={14}/></a>}
-                  <button type="button" className="secondary-button" onClick={() => { setRemoving(null); setEditor({ kind: "stop", entry: stop }); }}><Icon name="edit" size={16}/>{ui("แก้ไข", "Edit")}</button>
-                  <button type="button" className="secondary-button" onClick={() => { setEditor(null); setRemoving(stop); }}><Icon name="trash" size={16}/>{ui("ลบ", "Delete")}</button>
-                </div>
-              </div>
-            </li>;
+            return <li key={stop.id}><RecordListCard entry={stop} title={stop.name} icon="map" category={past ? ui("ผ่านแล้ว", "Passed") : ui("จุดแวะ", "Trip stop")} language={language} lines={[{icon:"clock",text:stop.calendar.time+(stop.travel.endTime ? " – "+stop.travel.endTime:"")},...(stop.travel.details ? [{icon:"file",text:stop.travel.details}]:[])]} onOpen={() => setStopDetailId(stop.id)}>{location && <a className="secondary-button" href={location} target="_blank" rel="noopener noreferrer"><Icon name="map" size={16}/>{ui("เปิดแผนที่", "Open map")}</a>}<div className="record-management"><button type="button" className="secondary-button" onClick={() => setEditor({kind:"stop",entry:stop})}><Icon name="edit" size={16}/>{ui("แก้ไข", "Edit")}</button><button type="button" className="secondary-button" onClick={() => setRemoving(stop)}><Icon name="trash" size={16}/>{ui("ลบ", "Delete")}</button></div></RecordListCard></li>;
           })}
         </ol> : <p className="feature-card">{ui("ยังไม่มีสถานที่ในวันนี้", "No stops planned for this day.")}</p>}
         </div>

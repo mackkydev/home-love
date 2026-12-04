@@ -1,9 +1,11 @@
+import type { CardPresentation } from "./card-presentation";
 export type AssetType = "vehicle" | "house";
 export type RecordReminder = { date: string; time: string; message?: string };
 export type AssetInfo = { type: AssetType; fields: { id: string; title: string; detail: string }[] };
 export type AssetTopic = { parentId: string };
 export type AssetRecord = {
   id: string; kind: "note"; category: string; name: string; date: string; actor: string;
+  cardPresentation?: CardPresentation;
   note?: string; photo?: string; photos?: string[]; asset?: AssetInfo; assetTopic?: AssetTopic; reminder?: RecordReminder;
 };
 

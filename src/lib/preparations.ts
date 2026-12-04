@@ -1,9 +1,10 @@
+import type { CardPresentation } from "./card-presentation";
 export const preparationCategory = "สิ่งที่ต้องเตรียม";
 export type PreparationInfo = {
   completedAt?: string; note?: string;
   type?: "list"; listId?: string; title?: string; dueDate?: string; description?: string;
 };
-export type PreparationRecord = { id: string; name: string; kind: "preparation"; category: string; date: string; actor: string; preparation: PreparationInfo };
+export type PreparationRecord = { cardPresentation?: CardPresentation; id: string; name: string; kind: "preparation"; category: string; date: string; actor: string; preparation: PreparationInfo };
 
 export function isPreparationRecord(entry: { kind: string; preparation?: PreparationInfo }): entry is PreparationRecord {
   return entry.kind === "preparation" && Boolean(entry.preparation);
