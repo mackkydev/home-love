@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <g fill="none" stroke="#fff" stroke-width="17" stroke-linejoin="miter">
+    <path d="M66 268 236 106 330 198h34v-54h38v54h36M108 234v176"/>
+  </g>
+  <path fill="#fff" d="M437 210c-8-7-43-30-43-52 0-25 30-34 43-13 14-21 43-12 43 13 0 22-35 45-43 52Z"/>
+  <g fill="#fff" font-family="Arial,sans-serif" font-weight="700">
+    <text x="145" y="278" font-size="34">MY BELOVED</text>
+    <text x="141" y="354" font-size="80">HOME</text>
+  </g>
+</svg>

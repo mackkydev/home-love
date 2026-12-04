@@ -3,7 +3,7 @@ import {parseSlipText,slipFieldCount,type ParsedSlip} from "./transfers";
 import {prepareSlipImage} from "./slip-image";
 type Progress = (progress:number)=>void;
 type OcrWorker = { recognize:(image:HTMLCanvasElement)=>Promise<{data:{text:string;confidence:number}}> ; setParameters:(params:Record<string,string>)=>Promise<unknown>; terminate:()=>Promise<void> };
-type TesseractApi = {createWorker:(languages:string[],oem:number,options:{workerPath:string;corePath:string;logger:(message:{progress?:number})=>void})=>Promise<OcrWorker>};
+type TesseractApi = {createWorker:(languages:string[],oem:number,options:{workerPath:string;corePath:string;langPath:string;gzip:boolean;cachePath:string;logger:(message:{progress?:number})=>void})=>Promise<OcrWorker>};
 let loading:Promise<TesseractApi>|undefined;
 function loadOcr():Promise<TesseractApi>{
   if(loading)return loading;
@@ -20,7 +20,7 @@ export async function readSlip(file:File,onProgress:Progress,signal:AbortSignal)
   const cancel=()=>{void worker?.terminate().catch(()=>{});};signal.addEventListener("abort",cancel,{once:true});
   try{
     const image=await prepareSlipImage(file);if(signal.aborted)throw new DOMException("Cancelled","AbortError");
-    worker=await api.createWorker(["tha","eng"],1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",logger:message=>{const p=Math.round((message.progress??0)*(phase===0?25:phase===1?45:25)+(phase===0?0:phase===1?25:70));lastProgress=Math.max(lastProgress,p);if(!signal.aborted)onProgress(lastProgress);}});
+    worker=await api.createWorker(["tha","eng"],1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",langPath:"https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main",gzip:false,cachePath:"home-love-slip-best-v1",logger:message=>{const p=Math.round((message.progress??0)*(phase===0?25:phase===1?45:25)+(phase===0?0:phase===1?25:70));lastProgress=Math.max(lastProgress,p);if(!signal.aborted)onProgress(lastProgress);}});
     if(signal.aborted)throw new DOMException("Cancelled","AbortError");phase=1;
     await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",user_defined_dpi:"300"});
     const first=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");

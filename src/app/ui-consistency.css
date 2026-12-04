@@ -318,6 +318,8 @@ html body .empty-state > button { display: inline-flex; align-items: center; jus
 .category-edit-button { display: grid; place-items: center; flex: none; width: 38px; min-height: 38px; padding: 0; border: 1px solid color-mix(in srgb,var(--blue) 18%,var(--surface)); border-radius: 10px; color: var(--blue); background: color-mix(in srgb,var(--blue) 8%,var(--surface)); }
 .notes-filters { display: grid; grid-template-columns: minmax(0,1fr) minmax(125px,.7fr); gap: 12px; padding: 16px; margin: 18px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .notes-filters label { display: grid; align-content: end; gap: 8px; font-size: 12px; }
+.notes-filters label { min-width: 0; }
+.notes-filters input,.finance-date-filters input { width: 100%; min-width: 0; }
 .note-details { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; }
 .note-editor textarea { min-height: 180px; }
 .transfer-ocr-summary { padding: 12px; border-radius: 12px; background: color-mix(in srgb,var(--blue) 6%,var(--surface)); color: var(--ink); font-size: 12px; line-height: 1.8; }
