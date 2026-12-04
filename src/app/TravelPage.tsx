@@ -39,6 +39,7 @@ function TravelEditor({ entry, trip, date, relatedDates, language, onSave, onCan
     map: entry?.calendar.locationUrl ?? "", remindMinutes: entry?.calendar.remindMinutes ?? 15,
     reminderTime: entry?.calendar.time ?? "09:00", photo: entry?.photo,
   });
+  const [cardPresentation,setCardPresentation] = useState(entry?.cardPresentation);
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -68,7 +69,7 @@ function TravelEditor({ entry, trip, date, relatedDates, language, onSave, onCan
       category: "บันทึกแจ้งเตือน",
       kind: "calendar" as const,
       actor: entry?.actor ?? "คุณ",
-      photo: draft.photo, cardPresentation: entry?.cardPresentation,
+      photo: draft.photo, cardPresentation,
     };
     const travelDetails = { endTime: draft.endTime || undefined, details: draft.details.trim() || undefined };
     if (trip) {
@@ -124,6 +125,7 @@ function TravelEditor({ entry, trip, date, relatedDates, language, onSave, onCan
     <PhotoCropField value={draft.photo} onChange={(photo) => setDraft((current) => ({ ...current, photo }))} language={language}
       label={trip ? ui("เลือกรูปสถานที่", "Choose place photo") : ui("เลือกรูปปก", "Choose cover photo")} maxBytes={1024 * 1024}
       hint={ui("ระบบย่อรูปให้ไม่เกิน 1 MB", "Photos are resized to 1 MB or less.")}/>
+    <RecordAppearance initiallyOpen entry={{photo:draft.photo,cardPresentation}} icon="luggage" language={language} onChange={setCardPresentation}/>
     <div className="feature-actions feature-dialog-actions">
       <button type="submit" className="primary-button"><Icon name="check" size={16}/>{ui("บันทึก", "Save")}</button>
       <button type="button" className="secondary-button" onClick={cancel}><Icon name="close" size={16}/>{ui("ยกเลิก", "Cancel")}</button>

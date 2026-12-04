@@ -1,4 +1,8 @@
+import { materialIconGlyph } from "@/lib/material-icons";
+
 export default function Icon({ name, size = 20 }: { name: string; size?: number }) {
+  const glyph = materialIconGlyph(name);
+  if (glyph) return <span className="material-glyph" aria-hidden="true" style={{fontSize: size, width: size, height: size}}>{glyph}</span>;
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   const paths: Record<string, React.ReactNode> = {
     paw: <><ellipse cx="6" cy="7" rx="2" ry="3"/><ellipse cx="12" cy="5" rx="2" ry="3"/><ellipse cx="18" cy="7" rx="2" ry="3"/><path d="M6 17c0-3 4-7 6-7s6 4 6 7c0 5-4 2-6 2s-6 3-6-2Z"/></>,

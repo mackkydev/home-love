@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import { assetCategories, reminderTimestamp, type AssetRecord, type AssetType, type RecordReminder } from "@/lib/household-assets";
 import Icon from "./Icon";
 import RecordListCard from "./RecordListCard";
+import RecordAppearance from "./RecordAppearance";
+import type { CardPresentation } from "@/lib/card-presentation";
 import ConfirmationPopup from "./ConfirmationPopup";
 import PhotoCropField from "./PhotoCropField";
 import MediaPreview from "./MediaPreview";
@@ -65,6 +67,7 @@ export function AssetEditor({ target, language, today, onSave, onCancel }: {
   const [name, setName] = useState(target.entry?.name ?? "");
   const [note, setNote] = useState(target.entry?.note ?? "");
   const [photo, setPhoto] = useState(target.entry?.photo ?? "");
+  const [cardPresentation,setCardPresentation] = useState<CardPresentation | undefined>(target.entry?.cardPresentation);
   const [reminder, setReminder] = useState<RecordReminder | undefined>(target.entry?.reminder);
   const [fields, setFields] = useState(target.entry?.asset?.fields ?? (target.type === "vehicle" ? [en ? "Brand / model" : "ยี่ห้อ / รุ่น", en ? "License plate" : "ทะเบียนรถ", en ? "Year / color" : "ปี / สี", en ? "Owner" : "เจ้าของรถ"] : [en ? "Address" : "ที่อยู่", en ? "House number" : "เลขที่บ้าน", en ? "Owner" : "เจ้าของบ้าน", en ? "Contact" : "เบอร์ติดต่อ"]).map((title, index) => ({ id: `field-${index}`, title, detail: "" })));
   const submit = (event: React.FormEvent) => {
@@ -72,13 +75,14 @@ export function AssetEditor({ target, language, today, onSave, onCancel }: {
     if (!name.trim()) return;
     if (reminder && !Number.isFinite(reminderTimestamp(reminder))) { notify(en ? "Choose a valid reminder date and time" : "กรุณาระบุวันที่และเวลาแจ้งเตือนให้ถูกต้อง", "error"); return; }
     if (fields.some(field => field.detail.trim() && !field.title.trim())) { notify(en ? "Give every field a title" : "กรุณาระบุชื่อหัวข้อข้อมูล", "error"); return; }
-    onSave({ ...target.entry, id: target.entry?.id ?? crypto.randomUUID(), name: name.trim(), kind: "note", category: assetCategories[target.type], date: target.entry?.date ?? today, actor: target.entry?.actor ?? "คุณ", note: note.trim() || undefined, photo: topic ? undefined : photo || undefined, photos: !topic && photo ? [photo] : [],
+    onSave({ ...target.entry, cardPresentation, id: target.entry?.id ?? crypto.randomUUID(), name: name.trim(), kind: "note", category: assetCategories[target.type], date: target.entry?.date ?? today, actor: target.entry?.actor ?? "คุณ", note: note.trim() || undefined, photo: topic ? undefined : photo || undefined, photos: !topic && photo ? [photo] : [],
       asset: topic ? undefined : { type: target.type, fields: fields.filter(field => field.title.trim()).map(field => ({ ...field, title: field.title.trim(), detail: field.detail.trim() })) },
       assetTopic: topic ? { parentId: target.parentId ?? target.entry!.assetTopic!.parentId } : undefined, reminder });
   };
   return <ConfirmationPopup labelledBy={titleId} onCancel={onCancel}><form className="asset-editor record-form" onSubmit={submit}>
     <header className="modal-top"><h2 id={titleId}>{target.entry ? en ? "Edit information" : "แก้ไขข้อมูล" : topic ? en ? "Add topic" : "เพิ่มหัวข้อ" : en ? target.type === "vehicle" ? "Add vehicle" : "Add house" : target.type === "vehicle" ? "เพิ่มข้อมูลรถ" : "เพิ่มข้อมูลบ้าน"}</h2><button type="button" className="icon-button" onClick={onCancel} aria-label={en ? "Close" : "ปิด"}><Icon name="close"/></button></header>
     {!topic && <PhotoCropField label={en ? target.type === "vehicle" ? "Vehicle photo" : "House photo" : target.type === "vehicle" ? "รูปรถ" : "รูปบ้าน"} value={photo} onChange={value => setPhoto(value ?? "")} language={language} aspect={16 / 9} maxBytes={1024 * 1024}/>}
+    <RecordAppearance initiallyOpen entry={{photo:topic ? undefined : photo,cardPresentation}} icon={topic ? "file" : target.type === "vehicle" ? "car" : "home"} language={language} onChange={setCardPresentation}/>
     <label className="form-label">{topic ? en ? "Topic title" : "ชื่อหัวข้อ" : en ? "Name" : "ชื่อรายการ"}<input autoFocus required maxLength={200} value={name} onChange={event => setName(event.target.value)} placeholder={en ? topic ? "e.g. Insurance renewal" : target.type === "vehicle" ? "e.g. ZEEKR 7X" : "e.g. Our house" : topic ? "เช่น ต่อประกัน" : target.type === "vehicle" ? "เช่น ZEEKR 7X" : "เช่น บ้านของเรา"}/></label>
     {!topic && <section className="asset-editor-fields"><h3>{en ? "Basic information" : "ข้อมูลพื้นฐาน"}</h3>{fields.map((field, index) => <div className="asset-field-editor" key={field.id}><label className="form-label">{en ? "Field title" : "หัวข้อ"}<input value={field.title} onChange={event => setFields(current => current.map((item, i) => i === index ? { ...item, title: event.target.value } : item))}/></label><label className="form-label">{en ? "Details" : "รายละเอียด"}<input value={field.detail} onChange={event => setFields(current => current.map((item, i) => i === index ? { ...item, detail: event.target.value } : item))}/></label><button type="button" className="icon-button" aria-label={`${en ? "Remove field" : "ลบหัวข้อ"} ${field.title}`} onClick={() => setFields(current => current.filter((_, i) => i !== index))}><Icon name="trash" size={17}/></button></div>)}<button type="button" className="secondary-button" onClick={() => setFields(current => [...current, { id: crypto.randomUUID(), title: "", detail: "" }])}><Icon name="plus" size={16}/>{en ? "Add field" : "เพิ่มหัวข้อข้อมูลพื้นฐาน"}</button></section>}
     <label className="form-label">{en ? "Details" : "รายละเอียด"}<textarea rows={topic ? 6 : 3} value={note} onChange={event => setNote(event.target.value)}/></label>

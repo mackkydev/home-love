@@ -13,20 +13,31 @@ export function encodeJpeg(image: CanvasImageSource, crop: PhotoCrop, maxWidth: 
   if (!context) throw new Error("ไม่สามารถประมวลผลรูปภาพได้ / Canvas unavailable");
   let width = Math.min(maxWidth, crop.width);
   const aspect = crop.width / crop.height;
+  const targetBytes = Math.min(maxBytes, 350 * 1024);
+  let fallback: string | undefined;
+  let lastBytes = Infinity;
   for (let attempt = 0; attempt < 12; attempt += 1) {
     canvas.width = Math.max(1, Math.round(width));
     canvas.height = Math.max(1, Math.round(canvas.width / aspect));
     context.fillStyle = "#fff";
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
-    const output = canvas.toDataURL("image/jpeg", Math.max(0.46, 0.88 - attempt * 0.05));
-    if (output.startsWith("data:image/jpeg;base64,") && dataUrlBytes(output) <= maxBytes) return output;
-    width *= 0.78;
+    // Try high-quality JPEG settings before reducing resolution. This preserves text and fine detail.
+    const output = canvas.toDataURL("image/jpeg", [0.9, 0.84, 0.78][attempt % 3]);
+    lastBytes = dataUrlBytes(output);
+    if (output.startsWith("data:image/jpeg;base64,")) {
+      if (lastBytes <= targetBytes) return output;
+      if (lastBytes <= maxBytes && !fallback) fallback = output;
+    }
+    if (attempt % 3 === 2) width *= Math.max(0.1, Math.min(0.85, Math.sqrt(targetBytes / lastBytes) * 0.95));
   }
+  if (fallback) return fallback;
   throw new Error("ย่อรูปให้อยู่ในขนาดที่กำหนดไม่สำเร็จ / Could not resize this photo");
 }
 
-export async function compressPhoto(file: File, maxBytes = 1024 * 1024, { maxWidth = 1280, aspect }: PhotoOptions = {}) {
+export async function compressPhoto(file: File, maxBytes = 1024 * 1024, { maxWidth = 1600, aspect }: PhotoOptions = {}) {
   if (!file.type.startsWith("image/") && !/\.(heic|heif|jpe?g|png|webp|avif)$/i.test(file.name)) throw new Error("กรุณาเลือกไฟล์รูปภาพ / Choose a photo");
   let image: CanvasImageSource;
   let width: number;

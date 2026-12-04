@@ -6,6 +6,7 @@ import { isPlaceRecord, placeGroups, placePhotoMaxBytes, placesCategory, type Pl
 import { externalWebUrl } from "@/lib/web-url";
 import Icon from "./Icon";
 import RecordListCard from "./RecordListCard";
+import RecordAppearance from "./RecordAppearance";
 import PhotoCropField from "./PhotoCropField";
 
 type Language = "th" | "en";
@@ -92,6 +93,7 @@ export function PlaceEditor({ entry, initialGroup, language, today, onSave, onCa
     details: entry?.place.details ?? "", phone: entry?.place.phone ?? "",
     map: entry?.place.locationUrl ?? "", photo: entry?.photo,
   });
+  const [cardPresentation,setCardPresentation] = useState(entry?.cardPresentation);
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -114,7 +116,7 @@ export function PlaceEditor({ entry, initialGroup, language, today, onSave, onCa
     dialogRef.current?.close();
     onSave({
       id: entry?.id ?? crypto.randomUUID(), kind: "place", category: placesCategory,
-      name, date: entry?.date ?? today, actor: entry?.actor ?? "คุณ", photo: draft.photo, cardPresentation: entry?.cardPresentation,
+      name, date: entry?.date ?? today, actor: entry?.actor ?? "คุณ", photo: draft.photo, cardPresentation,
       place: { group: draft.group, details: draft.details.trim() || undefined, phone: draft.phone.trim() || undefined, locationUrl, starred: entry?.place.starred ?? false },
     });
   };
@@ -134,7 +136,8 @@ export function PlaceEditor({ entry, initialGroup, language, today, onSave, onCa
       <PhotoCropField value={draft.photo} onChange={(photo) => setDraft((current) => ({ ...current, photo }))} language={language}
         label={ui("เลือกรูปสถานที่", "Choose a photo")} maxBytes={placePhotoMaxBytes}
         hint={ui("ระบบย่อรูปให้ไม่เกิน 500 KB", "Photos are resized to 500 KB or less.")}/>
-      <div className="feature-actions feature-dialog-actions">
+      <RecordAppearance initiallyOpen entry={{photo:draft.photo,cardPresentation}} icon="star" language={language} onChange={setCardPresentation}/>
+    <div className="feature-actions feature-dialog-actions">
         <button type="button" className="secondary-button" onClick={cancel}>{ui("ยกเลิก", "Cancel")}</button>
         <button type="submit" className="primary-button">{ui("บันทึก", "Save")}</button>
       </div>

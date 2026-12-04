@@ -312,13 +312,15 @@ export default function PasswordVault({ scope, language }: { scope: string; lang
           autoComplete={creating ? "new-password" : "off"} showCount={creating} language={language}/>
         {creating && <PasswordField label={ui("ยืนยันรหัสหลัก", "Confirm master passphrase")} value={confirmation} onChange={setConfirmation}
           maxLength={1024} autoComplete="new-password" showCount language={language}/>}
-        <button type="submit" className="primary-button" disabled={busy}><Icon name="lock" size={16}/>{busy ? ui("กำลังดำเนินการ…", "Working…") : backup && saved ? ui("ปลดล็อกและแทนที่คลัง", "Unlock and replace vault") : creating ? ui("สร้างคลังรหัสผ่าน", "Create vault") : ui("ปลดล็อก", "Unlock")}</button>
+        <div className="vault-unlock-actions"><button type="submit" className="primary-button" disabled={busy}><Icon name="lock" size={16}/>{busy ? ui("กำลังดำเนินการ…", "Working…") : backup && saved ? ui("ปลดล็อกและแทนที่คลัง", "Unlock and replace vault") : creating ? ui("สร้างคลังรหัสผ่าน", "Create vault") : ui("ปลดล็อก", "Unlock")}</button>
+        {backup ? <button type="button" className="secondary-button" disabled={busy} onClick={() => { setBackup(""); setPassphrase(""); setError(""); }}><Icon name="close" size={16}/>{ui("ยกเลิกการกู้คืน", "Cancel restore")}</button>
+          : <label className="secondary-button feature-file-button"><Icon name="file" size={16}/>{ui("เลือกไฟล์สำรอง", "Choose backup file")}<input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => void loadBackup(event)}/></label>}
+        </div>
       </form>
       <div className="feature-actions vault-file-actions">
         {saved && <button type="button" className="secondary-button" disabled={busy} onClick={() => { setResetPassphrase(""); setResetConfirmation(""); setResetError(""); setResetOpen(true); }}><Icon name="lock" size={16}/>{ui("ลืมรหัสผ่าน", "Forgot password")}</button>}
         {saved && <button type="button" className="secondary-button" onClick={download}><Icon name="download" size={16}/>{ui("ดาวน์โหลดไฟล์สำรอง", "Download backup")}</button>}
-        {backup ? <button type="button" className="secondary-button" disabled={busy} onClick={() => { setBackup(""); setPassphrase(""); setError(""); }}><Icon name="close" size={16}/>{ui("ยกเลิกการกู้คืน", "Cancel restore")}</button>
-          : <label className="secondary-button feature-file-button"><Icon name="file" size={16}/>{ui("เลือกไฟล์สำรอง", "Choose backup file")}<input type="file" accept=".json,application/json" disabled={busy} onChange={(event) => void loadBackup(event)}/></label>}
+
       </div>
     </section> : <>
       <div className="feature-actions">

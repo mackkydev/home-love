@@ -8,6 +8,6 @@ export default function ConfirmationPopup({ children, onCancel, labelledBy }: {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close(); }, []);
   return <dialog ref={ref} className="confirmation-popup" aria-labelledby={labelledBy}
-    onCancel={(event) => { event.preventDefault(); onCancel(); }}
+    onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onCancel(); }}
     onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}>{children}</dialog>;
 }

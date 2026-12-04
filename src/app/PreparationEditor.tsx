@@ -3,9 +3,11 @@ import ErrorFeedback from "./ErrorFeedback";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Icon from "./Icon";
+import RecordAppearance from "./RecordAppearance";
+import type { CardPresentation } from "@/lib/card-presentation";
 import { optionLabel } from "@/lib/dropdown-options";
 
-export type PreparationDraft = { name: string; note: string; dueDate: string };
+export type PreparationDraft = { cardPresentation?: CardPresentation; name: string; note: string; dueDate: string };
 
 export default function PreparationEditor({ mode, editing, initial, language, onSave, onCancel }: {
   mode: "list" | "item"; editing: boolean; initial: PreparationDraft; language: "th" | "en";
@@ -32,6 +34,7 @@ export default function PreparationEditor({ mode, editing, initial, language, on
       <label className="form-label">{mode === "list" ? (en ? "Checklist name" : "ชื่อชุดรายการ") : (en ? "Item name" : "ชื่อของที่ต้องเตรียม")}<input autoFocus required maxLength={160} value={draft.name} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setError(""); }} placeholder={mode === "list" ? (en ? "e.g. birthday preparations" : "เช่น เตรียมงานวันเกิด") : (en ? "e.g. documents, spare batteries" : "เช่น เอกสาร ถ่านสำรอง")}/></label>
       {mode === "list" && <label className="form-label">{en ? "Preparation date" : "วันที่ต้องเตรียม"}<span className="preparation-date-field"><input required type="date" value={draft.dueDate} onChange={(event) => { setDraft({ ...draft, dueDate: event.target.value }); setError(""); }}/><Icon name="calendar" size={18}/></span></label>}
       <label className="form-label">{en ? "Details (optional)" : "รายละเอียด (ไม่บังคับ)"}<textarea rows={3} maxLength={600} value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} placeholder={mode === "item" ? (en ? "Quantity or a short note" : "จำนวนหรือหมายเหตุสั้น ๆ") : ""}/></label>
+      <RecordAppearance initiallyOpen entry={{cardPresentation:draft.cardPresentation}} icon="checklist" language={language} onChange={cardPresentation=>setDraft(current=>({...current,cardPresentation}))}/>
       {error && <ErrorFeedback message={error}/>}
       <div className="feature-actions feature-dialog-actions"><button type="button" className="secondary-button" onClick={onCancel}><Icon name="close" size={16}/>{en ? "Cancel" : "ยกเลิก"}</button><button type="submit" className="primary-button"><Icon name="check" size={16}/>{en ? "Save" : "บันทึก"}</button></div>
     </form>

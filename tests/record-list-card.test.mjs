@@ -15,7 +15,8 @@ function component(path, modules) {
   new Function('require','exports',code)(name => name in modules ? modules[name] : nativeRequire(name),exports);
   return exports.default;
 }
-const Icon = component('src/app/Icon.tsx',{});
+const materialIcons = loadTs('src/lib/material-icons.ts',{'./material-icon-catalog':loadTs('src/lib/material-icon-catalog.ts',{})});
+const Icon = component('src/app/Icon.tsx',{'@/lib/material-icons':materialIcons});
 const Card = component('src/app/RecordListCard.tsx',{'@/lib/card-presentation':loadTs('src/lib/card-presentation.ts',{}),'./Icon':{default:Icon}});
 const render = props => renderToStaticMarkup(React.createElement(Card,{ entry:{}, title:'Test medicine',icon:'pill',language:'en',onOpen:()=>{},lines:[{icon:'clock',text:'Morning dose'},{icon:'package',text:'12 pills remaining'},{icon:'calendar',text:'Until Friday'}],...props },React.createElement('button',null,'Buy more')));
 

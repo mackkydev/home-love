@@ -38,14 +38,14 @@ export default function PreparationsPage({ entries, language, today, onSave, onR
       if (lists.some((entry) => entry.id !== original?.id && optionKey(preparationTitle(entry)) === optionKey(draft.name) && entry.preparation.dueDate === draft.dueDate)) throw new Error(en ? "This checklist and date already exist" : "มีชุดชื่อนี้และวันที่นี้แล้ว");
       const updated: PreparationRecord = original ? { ...original, name: original.preparation.type === "list" ? draft.name : original.name, preparation: { ...original.preparation, title: original.preparation.type === "list" ? undefined : draft.name, dueDate: draft.dueDate, description: draft.note || undefined } }
         : { id: crypto.randomUUID(), name: draft.name, category: preparationCategory, kind: "preparation", date: today, actor: "คุณ", preparation: { type: "list", dueDate: draft.dueDate, description: draft.note || undefined } };
-      onSave(updated); if (!original) { setSelectedId(updated.id); setFilter("pending"); }
+      onSave({ ...updated, cardPresentation: draft.cardPresentation }); if (!original) { setSelectedId(updated.id); setFilter("pending"); }
     } else {
       if (!list) throw new Error(en ? "This checklist was removed" : "ชุดรายการนี้ถูกลบแล้ว");
       if (original && !items.some((entry) => entry.id === original.id)) throw new Error(en ? "This item is no longer in this checklist" : "ของรายการนี้ไม่ได้อยู่ในชุดนี้แล้ว กรุณาปิดและเปิดรายการใหม่");
       if (items.some((entry) => entry.id !== original?.id && optionKey(entry.name) === optionKey(draft.name))) throw new Error(en ? "This item is already in this checklist" : "มีของชื่อนี้อยู่ในชุดรายการแล้ว");
       const updated: PreparationRecord = original ? { ...original, name: draft.name, preparation: { ...original.preparation, note: draft.note || undefined, ...(original.id === list.id ? { title: preparationTitle(list) } : {}) } }
         : { id: crypto.randomUUID(), name: draft.name, category: preparationCategory, kind: "preparation", date: today, actor: "คุณ", preparation: { listId: list.id, note: draft.note || undefined } };
-      onSave(updated); if (!original) setFilter("pending");
+      onSave({ ...updated, cardPresentation: draft.cardPresentation }); if (!original) setFilter("pending");
     }
     setEditor(null);
   };
@@ -59,7 +59,7 @@ export default function PreparationsPage({ entries, language, today, onSave, onR
     setRemoving(null);
   };
   const visible = items.filter((entry) => filter === "all" || (filter === "completed") === Boolean(entry.preparation.completedAt));
-  const initial: PreparationDraft = { name: editor?.entry ? editor.mode === "list" ? preparationTitle(editor.entry) : editor.entry.name : "", note: editor?.entry ? editor.mode === "list" ? editor.entry.preparation.description ?? "" : editor.entry.preparation.note ?? "" : "", dueDate: editor?.entry?.preparation.dueDate ?? today };
+  const initial: PreparationDraft = { cardPresentation: editor?.entry?.cardPresentation, name: editor?.entry ? editor.mode === "list" ? preparationTitle(editor.entry) : editor.entry.name : "", note: editor?.entry ? editor.mode === "list" ? editor.entry.preparation.description ?? "" : editor.entry.preparation.note ?? "" : "", dueDate: editor?.entry?.preparation.dueDate ?? today };
   return <section className="feature-page preparations-page">
     {list && <button type="button" className="secondary-button preparation-back" onClick={() => { setSelectedId(null); setEditor(null); }}><Icon name="back" size={17}/>{en ? "All checklists" : "ชุดรายการทั้งหมด"}</button>}
     <header className="feature-heading"><div><h1>{list ? preparationTitle(list) : en ? "Things to prepare" : preparationCategory}</h1><p>{list ? <><Icon name="calendar" size={15}/>{dateText(list.preparation.dueDate)}</> : en ? "Checklists and preparation dates for your household" : "ชุดรายการและวันที่ต้องเตรียมของบ้าน"}</p></div><button type="button" className="primary-button" onClick={() => setEditor({ mode: list ? "item" : "list" })}><Icon name="plus" size={17}/>{list ? (en ? "Add item" : "เพิ่มของ") : (en ? "Add checklist" : "เพิ่มรายการ")}</button></header>
