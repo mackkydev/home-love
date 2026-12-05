@@ -19,15 +19,18 @@ export async function readSlip(file:File,onProgress:Progress,signal:AbortSignal)
   let worker:OcrWorker|undefined,phase=0,lastProgress=0;
   const cancel=()=>{void worker?.terminate().catch(()=>{});};signal.addEventListener("abort",cancel,{once:true});
   try{
-    const image=await prepareSlipImage(file);if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const image=await prepareSlipImage(file,"background");if(signal.aborted)throw new DOMException("Cancelled","AbortError");
     worker=await api.createWorker(["tha","eng"],1,{workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/worker.min.js",corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0",langPath:"https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main",gzip:false,cachePath:"home-love-slip-best-v1",logger:message=>{const p=Math.round((message.progress??0)*(phase===0?25:phase===1?45:25)+(phase===0?0:phase===1?25:70));lastProgress=Math.max(lastProgress,p);if(!signal.aborted)onProgress(lastProgress);}});
     if(signal.aborted)throw new DOMException("Cancelled","AbortError");phase=1;
     await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1",user_defined_dpi:"300"});
     const first=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
     const firstParsed=parseSlipText(first.text);
     if(slipFieldCount(firstParsed)===6&&first.confidence>=80&&!firstParsed.requiresReview){onProgress(100);return {...first,parsed:firstParsed};}
+    // Release the first canvas before decoding a fallback, especially on phones.
+    image.width=image.height=1;
+    const fallbackImage=await prepareSlipImage(file,"contrast");if(signal.aborted)throw new DOMException("Cancelled","AbortError");
     phase=2;await worker.setParameters({tessedit_pageseg_mode:"6"});
-    const second=(await worker.recognize(image)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+    const second=(await worker.recognize(fallbackImage)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
     const result=combineSlipReadings({...first,parsed:firstParsed},{...second,parsed:parseSlipText(second.text)});
     onProgress(100);return result;
   }finally{signal.removeEventListener("abort",cancel);await worker?.terminate().catch(()=>{});}
