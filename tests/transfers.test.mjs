@@ -129,3 +129,20 @@ test('review flags survive combining OCR passes and prevent a confident result',
   assert.equal(combined.parsed.requiresReview,true);
   assert.equal(combined.confidence,0);
 });
+
+test('Thai slip dates tolerate spaced years, era labels, Unicode dots and line breaks',()=>{
+  for(const text of ['4 ธ.ค. 6 9 07:46 น.','4 ธ.ค. 2 5 6 9','4 ธ.ค.\n25 69\n07:46','4 ธันวาคม พ.ศ. 2569','๔ ธ.ค. พ . ศ . ๖ ๙','4 ธ,ค, 69','4 ธ。ค。69','04／12／2569','4 ธ.ค. ๒๕๖๙','4 December 20 26']){
+    assert.equal(parseSlipText(text).date,'2026-12-04',text);
+  }
+});
+
+test('dates never consume the clock as part of a year or borrow a missing year',()=>{
+  assert.equal(parseSlipText('4 ธ.ค. 25 07:46').date,'2025-12-04');
+  for(const text of ['4 ธ.ค.','4 ธ.ค. 07:46','4 ธ.ค. 256','31 เม.ย. 2569','29 ก.พ. 2569','2026120407460012345'])assert.equal(parseSlipText(text).date,undefined,text);
+  assert.equal(parseSlipText('29 ก.พ. 2567').date,'2024-02-29');
+});
+
+test('multiple different dates remain unresolved, while repeated readings of one date agree',()=>{
+  assert.equal(parseSlipText('4 ธ.ค. 69\n5 ธ.ค. 69').date,undefined);
+  assert.equal(parseSlipText('4 ธ.ค. 69\n04/12/2569').date,'2026-12-04');
+});

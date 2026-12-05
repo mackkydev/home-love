@@ -1,6 +1,6 @@
 "use client";
 import {combineSlipReadings,parseSlipText,slipFieldCount,type ParsedSlip} from "./transfers";
-import {prepareSlipImage} from "./slip-image";
+import {prepareSlipImage,slipDateRegion} from "./slip-image";
 type Progress = (progress:number)=>void;
 type OcrWorker = { recognize:(image:HTMLCanvasElement)=>Promise<{data:{text:string;confidence:number}}> ; setParameters:(params:Record<string,string>)=>Promise<unknown>; terminate:()=>Promise<void> };
 type TesseractApi = {createWorker:(languages:string[],oem:number,options:{workerPath:string;corePath:string;langPath:string;gzip:boolean;cachePath:string;logger:(message:{progress?:number})=>void})=>Promise<OcrWorker>};
@@ -32,6 +32,19 @@ export async function readSlip(file:File,onProgress:Progress,signal:AbortSignal)
     phase=2;await worker.setParameters({tessedit_pageseg_mode:"6"});
     const second=(await worker.recognize(fallbackImage)).data;if(signal.aborted)throw new DOMException("Cancelled","AbortError");
     const result=combineSlipReadings({...first,parsed:firstParsed},{...second,parsed:parseSlipText(second.text)});
+    if(!result.parsed.date){
+      // A small header crop isolates the date from account numbers and QR artwork.
+      phase=3;
+      try{
+        const header=slipDateRegion(fallbackImage);
+        await worker.setParameters({tessedit_pageseg_mode:"11"});
+        if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+        const focused=(await worker.recognize(header)).data;
+        if(signal.aborted)throw new DOMException("Cancelled","AbortError");
+        const parsed=parseSlipText(focused.text);
+        if(parsed.date){result.parsed.date=parsed.date;result.parsed.time??=parsed.time;result.text+="\n"+focused.text;result.confidence=Math.min(result.confidence,focused.confidence);}
+      }catch{if(signal.aborted)throw new DOMException("Cancelled","AbortError");}
+    }
     onProgress(100);return result;
   }finally{signal.removeEventListener("abort",cancel);await worker?.terminate().catch(()=>{});}
 }

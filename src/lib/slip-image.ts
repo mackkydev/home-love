@@ -14,3 +14,14 @@ export async function prepareSlipImage(file:File,mode:SlipImageMode="background"
     context.putImageData(pixels,0,0);return canvas;
   }finally{URL.revokeObjectURL(source);}
 }
+
+export function slipDateRegion(image:HTMLCanvasElement){
+  const canvas=document.createElement("canvas");
+  const headerHeight=Math.max(1,Math.ceil(image.height*.32));
+  const scale=Math.min(1.5,2400/Math.max(1,image.width));
+  canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(headerHeight*scale));
+  const context=canvas.getContext("2d");if(!context)throw new Error("Canvas unavailable");
+  context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(image,0,0,image.width,headerHeight,0,0,canvas.width,canvas.height);
+  return canvas;
+}

@@ -40,3 +40,13 @@ test('transparent pixels stay white and the fallback preserves grayscale detail'
   const values=new Set(Array.from({length:120},(_,x)=>at(fallback,x,0)));
   assert.ok(values.size>2);
 });
+
+test('the date crop includes the header, preserves shape and caps enlargement',()=>{
+  const draws=[];
+  const {slipDateRegion}=loadTs('src/lib/slip-image.ts',{'./slip-pixels':{prepareSlipPixels}},{document:{createElement:()=>({width:0,height:0,getContext:()=>({fillRect(){},drawImage:(...args)=>draws.push(args)})})}});
+  const image={width:1800,height:2100},cropped=slipDateRegion(image);
+  assert.equal(cropped.width,2400);assert.equal(cropped.height,896);
+  assert.deepEqual(draws[0],[image,0,0,1800,672,0,0,2400,896]);
+  const small=slipDateRegion({width:800,height:1000});
+  assert.equal(small.width,1200);assert.equal(small.height,480);
+});

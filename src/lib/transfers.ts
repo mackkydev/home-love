@@ -53,20 +53,28 @@ export function parseSlipText(raw: string): ParsedSlip {
     const candidates=lines.filter((line,i)=>!fee.test(line)&&!(i>0&&fee.test(lines[i-1]))&&/^\s*[\d, ]+\s*\.\s*\d{2}\s*$/.test(line)).map(amountValue).filter((n):n is number=>n!==undefined);
     if(new Set(candidates).size===1)result.amount=candidates[0];
   }
-  const makeDate=(day:string,month:number,yearText:string)=>{
-    let year=Number(yearText);if(year<100)year+=year>=60?2500:2000;if(year>2400)year-=543;
-    const value=String(year)+"-"+String(month).padStart(2,"0")+"-"+day.padStart(2,"0");return validTransferDate(value)?value:undefined;
+  const dateText=text.normalize("NFKC").replace(/[。·•,]/g,".");
+  const dates=new Set<string>();
+  const addDate=(day:string,month:number,yearText:string)=>{
+    let year=Number(yearText.replace(/\s/g,""));if(year<100)year+=year>=60?2500:2000;if(year>2400)year-=543;
+    const value=String(year)+"-"+String(month).padStart(2,"0")+"-"+day.padStart(2,"0");if(validTransferDate(value))dates.add(value);
   };
-  const numeric=text.match(/\b(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})\b/);
-  if(numeric)result.date=makeDate(numeric[1],Number(numeric[2]),numeric[3]);
+  // Do not consume a following clock (e.g. "25 07:46") as a four-digit year.
+  const yearPattern="(?:[12]\\s*\\d\\s*\\d\\s*\\d|\\d\\s*\\d)";
+  const yearEnd="(?!\\d|\\s*:)";
+  const era="(?:(?:พ[.\\s]*ศ|ค[.\\s]*ศ)[.\\s]*)?";
+  const numeric=new RegExp("(?<!\\d)(\\d{1,2})\\s*[/.-]\\s*(\\d{1,2})\\s*[/.-]\\s*"+era+"("+yearPattern+")"+yearEnd,"g");
+  for(const m of dateText.matchAll(numeric))addDate(m[1],Number(m[2]),m[3]);
   const months=[["มค","มกราคม"],["กพ","กุมภาพันธ์"],["มีค","มีนาคม"],["เมย","เมษายน"],["พค","พฤษภาคม"],["มิย","มิถุนายน"],["กค","กรกฎาคม"],["สค","สิงหาคม"],["กย","กันยายน"],["ตค","ตุลาคม"],["พย","พฤศจิกายน"],["ธค","ธันวาคม"]];
-  if(!result.date)for(let month=0;month<months.length;month++){
+  for(let month=0;month<months.length;month++){
     const pattern=months[month].map(name=>Array.from(name).join("[.\\s]*")).join("|");
-    const m=text.match(new RegExp("(\\d{1,2})\\s*(?:"+pattern+")[.\\s]*(\\d{2,4})"));
-    if(m){result.date=makeDate(m[1],month+1,m[2]);break;}
+    const named=new RegExp("(?<!\\d)(\\d{1,2})\\s*(?:"+pattern+")[.\\s]*"+era+"("+yearPattern+")"+yearEnd,"g");
+    for(const m of dateText.matchAll(named))addDate(m[1],month+1,m[2]);
   }
-  if(!result.date){const english=text.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{2,4})\b/i);if(english)result.date=makeDate(english[1],["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(english[2].toLowerCase())+1,english[3]);}
-  const iso=text.match(/\b20\d{2}-\d{2}-\d{2}\b/);if(iso&&validTransferDate(iso[0]))result.date=iso[0];
+  const english=new RegExp("(?<!\\d)(\\d{1,2})\\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[.\\s]+("+yearPattern+")"+yearEnd,"gi");
+  for(const m of dateText.matchAll(english))addDate(m[1],["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[2].toLowerCase())+1,m[3]);
+  for(const m of dateText.matchAll(/(?<!\d)((?:19|20|25)\d{2})\s*[-/]\s*(\d{1,2})\s*[-/]\s*(\d{1,2})(?!\d)/g))addDate(m[3],Number(m[2]),m[1]);
+  if(dates.size===1)result.date=dates.values().next().value;
   const time=text.match(/\b([01]?\d|2[0-3])\s*:\s*([0-5]\d)(?:\s*:\s*[0-5]\d)?\b/);if(time)result.time=time[1].padStart(2,"0")+":"+time[2];
   const senderLabels=["ชื่อผู้โอน","ผู้โอนเงิน","ผู้โอน","โอนจาก","จากบัญชี","จาก","sender","from"];
   const receiverLabels=["ชื่อผู้รับโอน","ชื่อผู้รับ","ผู้รับโอน","ผู้รับเงิน","ผู้รับ","ไปยังบัญชี","ไปยัง","ถึง","receiver","recipient","to"];
