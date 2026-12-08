@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import RecordListCard from "./RecordListCard";
 import RecordAppearance from "./RecordAppearance";
 import ConfirmationPopup from "./ConfirmationPopup";
@@ -11,9 +11,10 @@ import { isPreparationRecord, preparationCategory, preparationCounts, preparatio
 import { optionKey } from "@/lib/dropdown-options";
 import PreparationEditor, { type PreparationDraft } from "./PreparationEditor";
 
-export default function PreparationsPage({ entries, language, today, onSave, onRemove, onRemoveList }: {
+export default function PreparationsPage({ entries, language, today, onSave, onRemove, onRemoveList, onEditorChange }: {
   entries: { kind: string; preparation?: PreparationInfo }[];
   language: "th" | "en"; today: string;
+  onEditorChange: (open: boolean) => void;
   onSave: (entry: PreparationRecord) => void; onRemove: (entry: PreparationRecord) => void;
   onRemoveList: (entry: PreparationRecord) => void;
 }) {
@@ -26,6 +27,11 @@ export default function PreparationsPage({ entries, language, today, onSave, onR
   const counts = preparationCounts(items);
   const [filter, setFilter] = useState<"pending" | "completed" | "all">("pending");
   const [editor, setEditor] = useState<{ mode: "list" | "item"; entry?: PreparationRecord } | null>(null);
+  const editorOpen = Boolean(editor);
+  useLayoutEffect(() => {
+    onEditorChange(editorOpen);
+    return () => onEditorChange(false);
+  }, [editorOpen, onEditorChange]);
   const [removing, setRemoving] = useState<{ mode: "list" | "item"; entry: PreparationRecord } | null>(null);
   const [itemDetailId, setItemDetailId] = useState<string | null>(null);
   const itemDetail = records.find(entry => entry.id === itemDetailId);

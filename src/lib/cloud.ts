@@ -100,6 +100,7 @@ export async function replaceProfilePhoto(userId: string, photo: Blob): Promise<
 }
 
 export type CloudCategory = { name: string; icon: string; color: string };
+export class HouseholdSyncConflict extends Error {}
 export type Household = { id: string; name: string; role: "owner" | "admin" | "member" };
 export type HouseholdPerson = { user_id: string; email: string; display_name: string; role: Household["role"]; joined_at: string };
 export type CloudEntry = {
@@ -286,22 +287,40 @@ export async function openHousehold<T extends CloudEntry>(selectedId?: string): 
     if (!membership) throw new Error("You are not a member of this household");
     householdId = selectedId;
   }
-  const [entriesResult, categoriesResult] = await Promise.all([
-    cloud.from("entries").select("id,data").eq("household_id", householdId),
-    cloud.from("household_categories").select("name,icon,color").eq("household_id", householdId),
+  return { householdId, snapshot: await readHousehold<T>(householdId) };
+}
+
+export async function readHousehold<T extends CloudEntry>(householdId: string): Promise<CloudSnapshot<T>> {
+  if (!cloud) throw new Error("Supabase is not configured");
+  const client = cloud;
+  const [rawEntries, categories] = await Promise.all([
+    readPages(async (from, to) => {
+      const { data, error } = await client.from("entries").select("id,data").eq("household_id", householdId).order("id").range(from, to);
+      if (error) throw error;
+      return data.map((row) => row.data as T);
+    }),
+    readPages(async (from, to) => {
+      const { data, error } = await client.from("household_categories").select("name,icon,color").eq("household_id", householdId).order("name").range(from, to);
+      if (error) throw error;
+      return data;
+    }),
   ]);
-  if (entriesResult.error) throw entriesResult.error;
-  if (categoriesResult.error) throw categoriesResult.error;
-  const rawEntries = (entriesResult.data ?? []).map((row) => row.data as T);
   return {
-    householdId,
-    snapshot: {
-      entries: await Promise.all(rawEntries.map(displayEntry)),
-      categories: (categoriesResult.data ?? []) as CloudCategory[],
-      entryVersions: new Map(rawEntries.map((entry) => [entry.id, JSON.stringify(entry)])),
-      categoryVersions: new Map((categoriesResult.data ?? []).map((item) => [item.name, JSON.stringify({ name: item.name, icon: item.icon, color: item.color })])),
-    },
+    entries: await Promise.all(rawEntries.map(displayEntry)),
+    categories,
+    entryVersions: new Map(rawEntries.map((entry) => [entry.id, JSON.stringify(entry)])),
+    categoryVersions: new Map(categories.map((item) => [item.name, JSON.stringify(item)])),
   };
+}
+
+async function readPages<T>(read: (from: number, to: number) => Promise<T[]>): Promise<T[]> {
+  const rows: T[] = [];
+  const size = 500;
+  while (true) {
+    const page = await read(rows.length, rows.length + size - 1);
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
 }
 
 
@@ -334,40 +353,51 @@ export async function saveHousehold<T extends CloudEntry>(householdId: string, e
   if (!cloud) throw new Error("Supabase is not configured");
   const uploaded: string[] = [];
   try {
-  const prepared: T[] = [];
-  for (const entry of entries) prepared.push(await prepareEntry(entry, householdId, uploaded));
-  const nextEntryVersions = new Map(prepared.map((entry) => [entry.id, JSON.stringify(entry)]));
-  const nextCategoryVersions = new Map(categories.map((item) => [item.name, JSON.stringify(item)]));
-  const changed = prepared.filter((entry) => previous.entryVersions.get(entry.id) !== nextEntryVersions.get(entry.id));
-  const deleted = [...previous.entryVersions.keys()].filter((id) => !nextEntryVersions.has(id));
-  const changedCategories = categories.filter((item) => previous.categoryVersions.get(item.name) !== nextCategoryVersions.get(item.name));
-  const deletedCategories = [...previous.categoryVersions.keys()].filter((name) => !nextCategoryVersions.has(name));
+    const previousEntries = new Map(previous.entries.map((entry) => [entry.id, entry]));
+    const nextEntryVersions = new Map<string, string>();
+    const entryChanges: { id: string; before: unknown; after: unknown }[] = [];
+    for (const entry of entries) {
+      const before = previous.entryVersions.get(entry.id);
+      if (before && entry === previousEntries.get(entry.id)) {
+        nextEntryVersions.set(entry.id, before);
+        continue;
+      }
+      const after = await prepareEntry(entry, householdId, uploaded);
+      nextEntryVersions.set(entry.id, JSON.stringify(after));
+      entryChanges.push({ id: entry.id, before: before ? JSON.parse(before) : null, after });
+    }
+    for (const [id, before] of previous.entryVersions) {
+      if (!nextEntryVersions.has(id)) entryChanges.push({ id, before: JSON.parse(before), after: null });
+    }
 
-  if (changed.length) {
-    const { error } = await cloud.from("entries").upsert(changed.map((data) => ({ id: data.id, household_id: householdId, data, updated_at: new Date().toISOString() })), { onConflict: "id" });
-    if (error) throw error;
-  }
-  if (deleted.length) {
-    const { error } = await cloud.from("entries").delete().eq("household_id", householdId).in("id", deleted);
-    if (error) throw error;
-  }
-  if (changedCategories.length) {
-    const { error } = await cloud.from("household_categories").upsert(changedCategories.map((item) => ({ ...item, household_id: householdId })), { onConflict: "household_id,name" });
-    if (error) throw error;
-  }
-  if (deletedCategories.length) {
-    const { error } = await cloud.from("household_categories").delete().eq("household_id", householdId).in("name", deletedCategories);
-    if (error) throw error;
-  }
-  const oldPaths = new Set([...previous.entryVersions.values()].flatMap((version) => entryAssetPaths(JSON.parse(version) as T, householdId)));
-  const retainedPaths = new Set(prepared.flatMap((entry) => entryAssetPaths(entry, householdId)));
-  const orphanedPaths = [...oldPaths].filter((path) => !retainedPaths.has(path));
-  await removeUnusedHouseholdAssets(householdId, orphanedPaths);
-  return { entries, categories, entryVersions: nextEntryVersions, categoryVersions: nextCategoryVersions };
+    const nextCategoryVersions = new Map(categories.map((item) => [item.name, JSON.stringify(item)]));
+    const categoryChanges: { name: string; before: unknown; after: unknown }[] = [];
+    for (const [name, after] of nextCategoryVersions) {
+      const before = previous.categoryVersions.get(name);
+      if (before !== after) categoryChanges.push({ name, before: before ? JSON.parse(before) : null, after: JSON.parse(after) });
+    }
+    for (const [name, before] of previous.categoryVersions) {
+      if (!nextCategoryVersions.has(name)) categoryChanges.push({ name, before: JSON.parse(before), after: null });
+    }
+
+    if (entryChanges.length || categoryChanges.length) {
+      const { error } = await cloud.rpc("save_household_changes", {
+        target_household: householdId, entry_changes: entryChanges, category_changes: categoryChanges,
+      });
+      if (error?.message === "HOUSEHOLD_SYNC_CONFLICT") throw new HouseholdSyncConflict(error.message);
+      if (error) throw error;
+    }
+
+    const oldPaths = new Set(entryChanges.flatMap((change) => change.before ? entryAssetPaths(change.before as T, householdId) : []));
+    const retainedPaths = new Set([...nextEntryVersions.values()].flatMap((version) => entryAssetPaths(JSON.parse(version) as T, householdId)));
+    const orphanedPaths = [...oldPaths].filter((path) => !retainedPaths.has(path));
+    await removeUnusedHouseholdAssets(householdId, orphanedPaths);
+    return { entries, categories, entryVersions: nextEntryVersions, categoryVersions: nextCategoryVersions };
   } catch (cause) {
     // Query persisted references before cleanup: a timed-out upsert might have committed.
     try { await removeUnusedHouseholdAssets(householdId, uploaded); }
     catch { throw new Error(usageError(cause) + " · มีไฟล์ค้างที่ต้องคืนพื้นที่ กรุณาลองบันทึกอีกครั้ง"); }
+    if (cause instanceof HouseholdSyncConflict) throw cause;
     throw new Error(usageError(cause));
   }
 }

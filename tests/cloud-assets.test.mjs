@@ -5,11 +5,13 @@ const limits=loadTs('src/lib/usage-limits.ts',{});
 function setup({unused,upsertError=null,failUpload=false}={}){
   const calls=[];
   const client={auth:{getSession:async()=>({data:{session:{access_token:'test-token'}}})},
-    from:table=>({
-      upsert:async rows=>{calls.push(['upsert',table,rows]);return {error:upsertError};},
-      delete:()=>({eq:()=>({in:async()=>{calls.push(['delete',table]);return {error:null};}})})
-    }),
-    rpc:async(name,args)=>{calls.push(['rpc',name,args]);return {data:unused??args.candidate_paths,error:null};},
+    rpc:async(name,args)=>{
+      if(name==='save_household_changes'){
+        calls.push(['write',args]);
+        return {error:upsertError};
+      }
+      calls.push(['rpc',name,args]);return {data:unused??args.candidate_paths,error:null};
+    },
     storage:{from:()=>({remove:async paths=>{calls.push(['remove',paths]);return {error:null};}})}
   };
   const lib=loadTs('src/lib/cloud.ts',{'@supabase/supabase-js':{createClient:()=>client},'./usage-limits':limits},{
@@ -25,12 +27,12 @@ function setup({unused,upsertError=null,failUpload=false}={}){
 const previous=data=>({entries:[data],categories:[],entryVersions:new Map([[data.id,JSON.stringify(data)]]),categoryVersions:new Map()});
 test('deleting an item removes actual unused files only after row deletion',async()=>{
   const x=setup();await x.lib.saveHousehold('home',[],[],previous({id:'item',photo:'storage:home/item/old.jpg'}));
-  assert.ok(x.calls.findIndex(c=>c[0]==='delete')<x.calls.findIndex(c=>c[0]==='remove'));
+  assert.ok(x.calls.findIndex(c=>c[0]==='write')<x.calls.findIndex(c=>c[0]==='remove'));
   assert.deepEqual(x.calls.find(c=>c[0]==='remove')[1],['home/item/old.jpg']);
 });
 test('replacing a photo uploads and saves the new reference before deleting the old file',async()=>{
   const x=setup();await x.lib.saveHousehold('home',[{id:'item',photo:'data:image/jpeg;base64,AAAA'}],[],previous({id:'item',photo:'storage:home/item/old.jpg'}));
-  assert.deepEqual(x.calls.filter(c=>['upload','upsert','remove'].includes(c[0])).map(c=>c[0]),['upload','upsert','remove']);
+  assert.deepEqual(x.calls.filter(c=>['upload','write','remove'].includes(c[0])).map(c=>c[0]),['upload','write','remove']);
   assert.deepEqual(x.calls.find(c=>c[0]==='remove')[1],['home/item/old.jpg']);
 });
 test('server-confirmed shared files are kept',async()=>{
@@ -46,4 +48,13 @@ test('uncertain save that committed is protected by persisted-reference check',a
   const x=setup({upsertError:{message:'timeout'},unused:[]});
   await assert.rejects(x.lib.saveHousehold('home',[{id:'item',photo:'data:image/jpeg;base64,AAAA'}],[],previous({id:'item',photo:'storage:home/item/old.jpg'})));
   assert.equal(x.calls.filter(c=>c[0]==='remove').length,0);
+});
+
+test('unchanged display records are never written back during another local mutation',async()=>{
+  const x=setup();
+  const old=previous({id:'item',photo:'storage:home/item/old.jpg'});
+  old.entries=[{id:'item',photo:'https://signed.invalid/old.jpg'}];
+  const added={id:'new',name:'New'};
+  await x.lib.saveHousehold('home',[added,...old.entries],[],old);
+  assert.deepEqual(x.calls.find(c=>c[0]==='write')[1].entry_changes,[{id:'new',before:null,after:added}]);
 });

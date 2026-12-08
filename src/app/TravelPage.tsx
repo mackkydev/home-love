@@ -1,7 +1,7 @@
 "use client";
 import ErrorFeedback from "./ErrorFeedback";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { isInTrip, isTravelRecord, travelSelection, type CalendarInfo, type TravelInfo, type TravelRecord, type TravelSelection } from "@/lib/travel";
 import { externalWebUrl } from "@/lib/web-url";
 import PhotoCropField from "./PhotoCropField";
@@ -135,12 +135,13 @@ function TravelEditor({ entry, trip, date, relatedDates, language, onSave, onCan
   </dialog>;
 }
 
-export default function TravelPage({ entries, language, today, selection, onSelect, onSave, onRemove, onCalendar }: {
+export default function TravelPage({ entries, language, today, selection, onSelect, onSave, onRemove, onCalendar, onEditorChange }: {
   entries: SourceRecord[];
   language: Language;
   today: string;
   selection: TravelSelection | null;
   onSelect: (selection: TravelSelection | null) => void;
+  onEditorChange: (open: boolean) => void;
   onSave: (entry: TravelRecord) => void;
   onRemove: (entry: TravelRecord) => void;
   onCalendar: (date: string) => void;
@@ -158,6 +159,11 @@ export default function TravelPage({ entries, language, today, selection, onSele
   const tripStops = records.filter((entry) => entry.travel.kind === "stop" && entry.travel.tripId === trip?.id);
   const dayStops = tripStops.filter((entry) => entry.date === date).sort((a, b) => a.calendar.time.localeCompare(b.calendar.time));
   const [editor, setEditor] = useState<{ kind: "trip" | "stop"; entry?: TravelRecord } | null>(null);
+  const editorOpen = Boolean(editor);
+  useLayoutEffect(() => {
+    onEditorChange(editorOpen);
+    return () => onEditorChange(false);
+  }, [editorOpen, onEditorChange]);
   const [removing, setRemoving] = useState<TravelRecord | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [stopDetailId, setStopDetailId] = useState<string | null>(null);

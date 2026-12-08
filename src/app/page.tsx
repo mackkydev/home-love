@@ -7,8 +7,9 @@ import { useMemberMessages } from "./useMemberMessages";
 import type { MemberNotice } from "@/lib/member-messages";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createPortal } from "react-dom";
-import { cloud, cloudEnabled, createHouseholdInvite, createPortableBackup, getProfilePhotoUrl, isAppAdmin, joinHousehold, listHouseholdPeople, listHouseholds, openHousehold, renameHousehold, saveHousehold, type CloudSnapshot, type Household, type HouseholdPerson } from "@/lib/cloud";
+import { cloud, cloudEnabled, HouseholdSyncConflict, createHouseholdInvite, createPortableBackup, getProfilePhotoUrl, isAppAdmin, joinHousehold, listHouseholdPeople, listHouseholds, openHousehold, readHousehold, renameHousehold, saveHousehold, type CloudSnapshot, type Household, type HouseholdPerson } from "@/lib/cloud";
 import CloudAuth from "./CloudAuth";
 import NotificationSettings from "./NotificationSettings";
 import ClearReadNotificationsButton from "./ClearReadNotificationsButton";
@@ -340,7 +341,6 @@ export default function Home() {
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudError, setCloudError] = useState("");
   const [cloudSaving, setCloudSaving] = useState(false);
-  const [syncRevision, setSyncRevision] = useState(0);
   const [pendingLocalImport, setPendingLocalImport] = useState<{ entries: Entry[]; categories: { name: string; icon: string; color: string }[] } | null>(null);
   const [householdId, setHouseholdId] = useState("");
   const [defaultHouseholdId, setDefaultHouseholdId] = useState("");
@@ -362,7 +362,10 @@ export default function Home() {
   const privateStore=usePrivateTransfers(transferScope);
   const privateTransfers: Entry[]=privateStore.records;
   const editorOpenRef = useRef(false);
-  const cloudSavingRef = useRef(false);
+  const childEditorOpenRef = useRef(false);
+  const latestView = useRef<{ entries: Entry[]; categories: CloudSnapshot<Entry>['categories'] } | null>(null);
+  const householdEpoch = useRef(0);
+  const syncLanguage = useRef<string>('th');
   const remoteRefreshRunningRef = useRef(false);
   const remoteRefreshPendingRef = useRef(false);
 
@@ -511,8 +514,9 @@ export default function Home() {
   const loadHouseholdData = useCallback(async (requestedId?: string, userId = loadedUser.current) => {
     if (!userId) return;
     setCloudError("");
+    const epoch = ++householdEpoch.current;
     const list = await withHouseholdTimeout(listHouseholds());
-    if (userId !== loadedUser.current) return;
+    if (userId !== loadedUser.current || epoch !== householdEpoch.current) return;
     const storageKey = `baanjai-active-household-${userId}`;
     const defaultKey = `baanjai-default-household-${userId}`;
     const savedDefaultId = localStorage.getItem(defaultKey);
@@ -523,10 +527,11 @@ export default function Home() {
     const selectedId = list.find((house) => house.id === preferredId)?.id ?? list[0]?.id;
     if (!selectedId) throw new Error("No household is available");
     const { householdId: id, snapshot } = await withHouseholdTimeout(openHousehold<Entry>(selectedId));
-    if (userId !== loadedUser.current) return;
+    if (userId !== loadedUser.current || epoch !== householdEpoch.current) return;
     localStorage.setItem(storageKey, id);
     if (resolvedDefaultId) localStorage.setItem(defaultKey, resolvedDefaultId);
     setDefaultHouseholdId(resolvedDefaultId ?? "");
+    remoteRefreshPendingRef.current = false;
     cloudSnapshot.current = snapshot;
     activeHouseholdRef.current = id;
     setHouseholds(list);
@@ -544,35 +549,90 @@ export default function Home() {
     setExtraCategories(snapshot.categories);
     setCloudReady(true);
   }, []);
-  const refreshCurrentHousehold = useCallback(async (showConfirmation = false) => {
+  const hasLocalChanges = useCallback(() => {
+    const view = latestView.current;
+    const saved = cloudSnapshot.current;
+    return Boolean(view && saved && (view.entries !== saved.entries || view.categories !== saved.categories));
+  }, []);
+  const adoptCloudSnapshot = useCallback((snapshot: CloudSnapshot<Entry>) => {
+    // Commit the baseline and its displayed records together before another queued save can start.
+    flushSync(() => {
+      cloudSnapshot.current = snapshot;
+      setEntries(snapshot.entries.sort((a, b) => b.date.localeCompare(a.date)));
+      setExtraCategories(snapshot.categories);
+    });
+  }, []);
+  const editorIsOpen = useCallback(() => editorOpenRef.current || childEditorOpenRef.current, []);
+  const refreshCurrentHousehold = useCallback(async function refresh() {
     const currentHouse = activeHouseholdRef.current;
-    const currentUser = loadedUser.current;
-    if (!cloud || !currentHouse || !currentUser || switchingHouseholdRef.current) return;
-    if (editorOpenRef.current || cloudSavingRef.current || remoteRefreshRunningRef.current) {
+    const epoch = householdEpoch.current;
+    const baseline = cloudSnapshot.current;
+    const sameScope = () => currentHouse === activeHouseholdRef.current && epoch === householdEpoch.current;
+    if (!cloud || !currentHouse || !baseline) return;
+    if (switchingHouseholdRef.current || editorIsOpen() || hasLocalChanges() || remoteRefreshRunningRef.current) {
       remoteRefreshPendingRef.current = true;
       return;
     }
     remoteRefreshRunningRef.current = true;
     remoteRefreshPendingRef.current = false;
     try {
-      await cloudQueue.current;
-      if (editorOpenRef.current || currentHouse !== activeHouseholdRef.current || currentUser !== loadedUser.current) {
+      const snapshot = await withHouseholdTimeout(readHousehold<Entry>(currentHouse));
+      if (!sameScope()) return;
+      if (cloudSnapshot.current !== baseline || switchingHouseholdRef.current || editorIsOpen() || hasLocalChanges()) {
         remoteRefreshPendingRef.current = true;
         return;
       }
-      const opened = await openHousehold<Entry>(currentHouse);
-      if (currentHouse !== activeHouseholdRef.current || currentUser !== loadedUser.current) return;
-      cloudSnapshot.current = opened.snapshot;
-      setEntries(opened.snapshot.entries.sort((a, b) => b.date.localeCompare(a.date)));
-      setExtraCategories(opened.snapshot.categories);
+      adoptCloudSnapshot(snapshot);
       setCloudError("");
-      if (showConfirmation) setNotice(language === "en" ? "Data is up to date" : "อัปเดตข้อมูลล่าสุดแล้ว", "success");
     } catch (cause) {
-      setCloudError(cause instanceof Error ? cause.message : String(cause));
+      if (sameScope() && !hasLocalChanges()) setCloudError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       remoteRefreshRunningRef.current = false;
+      if (remoteRefreshPendingRef.current && !switchingHouseholdRef.current && !editorIsOpen() && !hasLocalChanges()) void refresh();
     }
-  }, [language, setNotice]);
+  }, [adoptCloudSnapshot, editorIsOpen, hasLocalChanges]);
+  const persistCurrentHousehold = useCallback(() => {
+    const house = activeHouseholdRef.current;
+    const epoch = householdEpoch.current;
+    const sameScope = () => house === activeHouseholdRef.current && epoch === householdEpoch.current;
+    const saving = cloudQueue.current.catch(() => undefined).then(async () => {
+      const view = latestView.current;
+      const baseline = cloudSnapshot.current;
+      if (!house || !sameScope() || !view || !baseline || !hasLocalChanges()) return;
+      setCloudSaving(true);
+      try {
+        const snapshot = await saveHousehold(house, view.entries, view.categories, baseline);
+        if (!sameScope()) return;
+        cloudSnapshot.current = snapshot;
+        setCloudError("");
+        remoteRefreshPendingRef.current = true;
+        void refreshCurrentHousehold();
+      } catch (error) {
+        if (sameScope() && error instanceof HouseholdSyncConflict) {
+          const message = syncLanguage.current === "en" ? "A household member changed this data first. Review the latest records before saving again." : "สมาชิกในบ้านแก้ข้อมูลนี้ก่อน กรุณาตรวจรายการล่าสุดแล้วบันทึกอีกครั้ง";
+          setCloudError(message);
+          if (latestView.current === view && !editorIsOpen()) {
+            const latest = await withHouseholdTimeout(readHousehold<Entry>(house)).catch(() => null);
+            if (latest && sameScope() && latestView.current === view && !editorIsOpen()) {
+              adoptCloudSnapshot(latest);
+              setNotice(message, "error");
+            }
+          }
+          throw new Error(message);
+        }
+        if (sameScope()) setCloudError(error instanceof Error ? error.message : "บันทึกข้อมูลออนไลน์ไม่สำเร็จ");
+        throw error;
+      } finally {
+        setCloudSaving(false);
+      }
+    });
+    cloudQueue.current = saving;
+    return saving;
+  }, [adoptCloudSnapshot, editorIsOpen, hasLocalChanges, refreshCurrentHousehold, setNotice]);
+  const onChildEditorChange = useCallback((open: boolean) => {
+    childEditorOpenRef.current = open;
+    if (!open && remoteRefreshPendingRef.current) queueMicrotask(() => void refreshCurrentHousehold());
+  }, [refreshCurrentHousehold]);
   useEffect(() => {
     if (!cloud) return;
     let active = true;
@@ -584,8 +644,8 @@ export default function Home() {
       setUserEmail(session?.user.email ?? "");
       setNotificationPreferences(session?.user.user_metadata?.notification_preferences ?? {});
       setMedicineSettings(readMedicineSettings(session?.user.user_metadata?.medicine_notification_settings));
-      if (session && loadedUser.current !== session.user.id) { setCloudReady(false); cloudSnapshot.current = null; activeHouseholdRef.current = ""; loadedUser.current = session.user.id; setSignedInUserId(session.user.id); void getProfilePhotoUrl(session.user.id).then((url) => { if (active) setProfilePhotoUrl(url); }); setDeviceLocked(event === "INITIAL_SESSION" && localStorage.getItem(`baanjai-pin-device-${session.user.id}`) === "enabled"); setTimeout(() => { if (active) { void loadHouseholdData(undefined, session.user.id).catch((error) => setCloudError(error instanceof Error ? error.message : "เชื่อมต่อ Supabase ไม่สำเร็จ")); void isAppAdmin().then((value) => { if (active && loadedUser.current === session.user.id) setAppAdmin(value); }).catch(() => setAppAdmin(false)); } }, 0); }
-      if (!session) { loadedUser.current = ""; setSignedInUserId(""); setDeviceLocked(false); setProfilePhotoUrl(""); setAppAdmin(false); setShowAdmin(false); setRecoveryMode(false); setCloudReady(false); setCloudError(""); setHouseholdId(""); setDefaultHouseholdId(""); setHouseholds([]); setPendingLocalImport(null); cloudSnapshot.current = null; activeHouseholdRef.current = ""; }
+      if (session && loadedUser.current !== session.user.id) { ++householdEpoch.current; setCloudReady(false); cloudSnapshot.current = null; activeHouseholdRef.current = ""; loadedUser.current = session.user.id; setSignedInUserId(session.user.id); void getProfilePhotoUrl(session.user.id).then((url) => { if (active) setProfilePhotoUrl(url); }); setDeviceLocked(event === "INITIAL_SESSION" && localStorage.getItem(`baanjai-pin-device-${session.user.id}`) === "enabled"); setTimeout(() => { if (active) { void loadHouseholdData(undefined, session.user.id).catch((error) => setCloudError(error instanceof Error ? error.message : "เชื่อมต่อ Supabase ไม่สำเร็จ")); void isAppAdmin().then((value) => { if (active && loadedUser.current === session.user.id) setAppAdmin(value); }).catch(() => setAppAdmin(false)); } }, 0); }
+      if (!session) { ++householdEpoch.current; loadedUser.current = ""; setSignedInUserId(""); setDeviceLocked(false); setProfilePhotoUrl(""); setAppAdmin(false); setShowAdmin(false); setRecoveryMode(false); setCloudReady(false); setCloudError(""); setHouseholdId(""); setDefaultHouseholdId(""); setHouseholds([]); setPendingLocalImport(null); cloudSnapshot.current = null; activeHouseholdRef.current = ""; }
     });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, [loadHouseholdData]);
@@ -624,62 +684,61 @@ export default function Home() {
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
+  useLayoutEffect(() => {
+    if (latestView.current?.entries !== entries || latestView.current.categories !== extraCategories) latestView.current = { entries, categories: extraCategories };
+    syncLanguage.current = language;
+    editorOpenRef.current = Boolean(noteEditor || transferEditor || assetEditor || placeEditor || modal || purchaseEditTarget || shoppingDialog || calendarEditId || deleteTarget || deleteOccurrenceTarget || photoDeleteTarget);
+  }, [entries, extraCategories, language, noteEditor, transferEditor, assetEditor, placeEditor, modal, purchaseEditTarget, shoppingDialog, calendarEditId, deleteTarget, deleteOccurrenceTarget, photoDeleteTarget]);
+
   useEffect(() => {
-    if (!cloudReady || !householdId || !cloudSnapshot.current) return;
-    cloudSavingRef.current = true;
-    let queued = false;
+    if (!cloudReady || !householdId) return;
     const timer = setTimeout(() => {
-      queued = true;
-      if (switchingHouseholdRef.current || householdId !== activeHouseholdRef.current) { cloudSavingRef.current = false; return; }
-      const currentEntries = entries;
-      const currentCategories = extraCategories;
-      cloudQueue.current = cloudQueue.current.catch(() => undefined).then(async () => {
-        if (!cloudSnapshot.current || householdId !== activeHouseholdRef.current || switchingHouseholdRef.current) { cloudSavingRef.current = false; return; }
-        try {
-          setCloudSaving(true);
-          cloudSnapshot.current = await saveHousehold(householdId, currentEntries, currentCategories, cloudSnapshot.current);
-          setCloudError("");
-        } catch (error) {
-          setCloudError(error instanceof Error ? error.message : "บันทึกข้อมูลออนไลน์ไม่สำเร็จ");
-        } finally {
-          cloudSavingRef.current = false;
-          setCloudSaving(false);
-        }
-      });
-    }, 450);
-    return () => { clearTimeout(timer); if (!queued) cloudSavingRef.current = false; };
-  }, [entries, extraCategories, cloudReady, householdId, syncRevision]);
+      if (switchingHouseholdRef.current) return;
+      if (hasLocalChanges()) void persistCurrentHousehold().catch(() => undefined);
+      else if (remoteRefreshPendingRef.current) void refreshCurrentHousehold();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [entries, extraCategories, cloudReady, householdId, hasLocalChanges, persistCurrentHousehold, refreshCurrentHousehold]);
+
   useEffect(() => {
-    editorOpenRef.current = Boolean(noteEditor || transferEditor || assetEditor || modal || purchaseEditTarget || shoppingDialog || calendarEditId || deleteTarget || deleteOccurrenceTarget || photoDeleteTarget);
-    cloudSavingRef.current = cloudSaving;
-    if (!editorOpenRef.current && !cloudSaving && remoteRefreshPendingRef.current) void refreshCurrentHousehold();
-  }, [transferEditor,noteEditor, assetEditor, modal, purchaseEditTarget, shoppingDialog, calendarEditId, deleteTarget, deleteOccurrenceTarget, photoDeleteTarget, cloudSaving, refreshCurrentHousehold]);
+    if (remoteRefreshPendingRef.current && !editorOpenRef.current) void refreshCurrentHousehold();
+  }, [noteEditor, transferEditor, assetEditor, placeEditor, modal, purchaseEditTarget, shoppingDialog, calendarEditId, deleteTarget, deleteOccurrenceTarget, photoDeleteTarget, refreshCurrentHousehold]);
+
   useEffect(() => {
     const client = cloud;
     if (!client || !cloudReady || !householdId) return;
+    let active = true;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRefresh = () => {
-      if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => void refreshCurrentHousehold(), 900);
+      if (!active || refreshTimer) return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = undefined;
+        void refreshCurrentHousehold();
+      }, 150);
     };
-    const channel = client.channel(`household-live-${householdId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "entries", filter: `household_id=eq.${householdId}` }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "household_categories", filter: `household_id=eq.${householdId}` }, scheduleRefresh)
-      .subscribe();
+    const channel = client.channel(`household-live-${householdId}-${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "household_sync", filter: `household_id=eq.${householdId}` }, scheduleRefresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "household_sync", filter: `household_id=eq.${householdId}` }, scheduleRefresh)
+      .subscribe((status) => { if (status === "SUBSCRIBED") scheduleRefresh(); });
     const onVisible = () => { if (document.visibilityState === "visible") scheduleRefresh(); };
-    const fallbackTimer = setInterval(() => { if (document.visibilityState === "visible") scheduleRefresh(); }, 45_000);
+    const onOnline = () => {
+      if (hasLocalChanges()) void persistCurrentHousehold().catch(() => undefined);
+      else scheduleRefresh();
+    };
+    const fallbackTimer = setInterval(onVisible, 15_000);
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", scheduleRefresh);
-    window.addEventListener("online", scheduleRefresh);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onOnline);
     return () => {
-      if (refreshTimer) clearTimeout(refreshTimer);
+      active = false;
+      clearTimeout(refreshTimer);
       clearInterval(fallbackTimer);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", scheduleRefresh);
-      window.removeEventListener("online", scheduleRefresh);
+      window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onOnline);
       void client.removeChannel(channel);
     };
-  }, [cloudReady, householdId, refreshCurrentHousehold]);
+  }, [cloudReady, householdId, signedInUserId, hasLocalChanges, persistCurrentHousehold, refreshCurrentHousehold]);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
@@ -760,6 +819,7 @@ export default function Home() {
   const unreadAlertCount = inAppAlerts.filter((alert) => !readAlertKeys.has(alert.key)).length + memberMessages.unread;
   const signOut = async () => {
     if (!cloud) return;
+    try { await persistCurrentHousehold(); } catch { return; }
     try {
       if ("serviceWorker" in navigator) {
         const subscription = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
@@ -885,11 +945,12 @@ export default function Home() {
       const stockAdded = packagingStockAmount(purchaseTarget, quantity, form.purchaseUnit) ?? (form.stockAddedQuantity.trim() === "" ? 0 : Number(form.stockAddedQuantity));
       if (!Number.isFinite(stockAdded) || stockAdded < 0) { setNotice(ui("กรุณาระบุจำนวนเพิ่มคงเหลือให้ถูกต้อง", "Enter a valid stock amount"), "error"); return; }
       const purchase: Purchase = { id: crypto.randomUUID(), date: form.paidDate, store: form.store.trim(), price: quantity * price, quantity, unit: form.purchaseUnit.trim() || "ชิ้น" };
+      const newItemId = shopping && !purchaseTarget ? crypto.randomUUID() : "";
       setEntries((previous) => {
         if (shopping && !previous.some((entry) => entry.id === shopping.id && entry.kind === "shopping" && !entry.shopping?.completedAt)) return previous;
         const completed = previous.map((entry) => shopping && entry.id === shopping.id ? { ...entry, shopping: { ...entry.shopping!, completedAt: purchase.date }, purchases: [purchase] } : purchaseTarget && entry.id === purchaseTarget.id ? { ...entry, store: purchase.store || entry.store, price: purchase.price, date: purchase.date > entry.date ? purchase.date : entry.date, purchases: [...purchaseHistory(entry), purchase], stock: entry.stock ? { ...entry.stock, quantity: stockRemaining(entry.stock) + stockAdded, updatedAt: today() } : undefined } : entry);
         if (purchaseTarget || !shopping) return completed;
-        const newItem: Entry = { id: crypto.randomUUID(), name: shopping.name, category: shopping.shopping?.targetCategory ?? "ของใช้ในบ้าน", kind: "item", transaction: "expense", date: purchase.date, actor: "คุณ", store: purchase.store, price: purchase.price, note: shopping.note, purchases: [purchase] };
+        const newItem: Entry = { id: newItemId, name: shopping.name, category: shopping.shopping?.targetCategory ?? "ของใช้ในบ้าน", kind: "item", transaction: "expense", date: purchase.date, actor: "คุณ", store: purchase.store, price: purchase.price, note: shopping.note, purchases: [purchase] };
         return [newItem, ...completed];
       });
       setModal(null); setEditingEntry(null); setShoppingTargetId(""); setNotice(ui("บันทึกการซื้อแล้ว", "Purchase saved"), "success"); return;
@@ -1035,8 +1096,7 @@ export default function Home() {
 
   const flushCurrentHousehold = async () => {
     switchingHouseholdRef.current = true;
-    await cloudQueue.current;
-    if (cloudSnapshot.current && householdId) cloudSnapshot.current = await saveHousehold(householdId, entries, extraCategories, cloudSnapshot.current);
+    await persistCurrentHousehold();
   };
   const switchHousehold = async (id: string): Promise<boolean> => {
     if (id === householdId) { setTab("home"); return true; }
@@ -1303,19 +1363,50 @@ export default function Home() {
       if(shared&&record.transfer.visibility!=="household"){setNotice(ui("รายการนี้แชร์ในบ้านแล้ว ให้ลบรายการที่แชร์ก่อนเปลี่ยนเป็นส่วนตัว", "Delete the shared record before making it private"),"error");return false;}
       if(record.transfer.visibility==="household"){
         if(!cloudEnabled||!householdId){setNotice(ui("กรุณาเข้าสู่ระบบและเลือกบ้านก่อนแชร์รายการ", "Sign in and select a household before sharing"),"error");return false;}
-        await cloudQueue.current;
-        if(cloudSnapshot.current)cloudSnapshot.current=await saveHousehold(householdId,entries,extraCategories,cloudSnapshot.current);
-        const remote=await openHousehold<Entry>(householdId);
-        if(transferDuplicate(remote.snapshot.entries,record)){setNotice(ui("มีเลขอ้างอิงนี้ในบ้านแล้ว", "This transfer reference is already shared"),"error");return false;}
-        const next=[record,...remote.snapshot.entries.filter(entry=>entry.id!==record.id)];
-        const snapshot=await saveHousehold(householdId,next,remote.snapshot.categories,remote.snapshot);
-        if(activeHouseholdRef.current!==householdId||loadedUser.current!==signedInUserId)return false;
-        cloudSnapshot.current=snapshot;
-        setEntries(next);setExtraCategories(remote.snapshot.categories);
+        await persistCurrentHousehold();
+        const epoch = householdEpoch.current;
+        const sameScope = () => activeHouseholdRef.current === householdId && loadedUser.current === signedInUserId && householdEpoch.current === epoch;
+        const saving = cloudQueue.current.catch(() => undefined).then(async () => {
+          if (!sameScope()) return false;
+          const remote = await withHouseholdTimeout(readHousehold<Entry>(householdId));
+          if (!sameScope()) return false;
+          if (transferDuplicate(remote.entries, record)) {
+            setNotice(ui("มีเลขอ้างอิงนี้ในบ้านแล้ว", "This transfer reference is already shared"), "error");
+            return false;
+          }
+          const next = [record, ...remote.entries.filter(entry => entry.id !== record.id)];
+          const saved = await saveHousehold(householdId, next, remote.categories, remote);
+          if (!sameScope() || !cloudSnapshot.current) return false;
+          const baseline = cloudSnapshot.current;
+          const withRecord = (current: Entry[]) => [record, ...current.filter(entry => entry.id !== record.id)];
+          const savedVersion = saved.entryVersions.get(record.id)!;
+          const savedEntries = withRecord(baseline.entries);
+          flushSync(() => {
+            cloudSnapshot.current = {
+              ...baseline,
+              entries: savedEntries,
+              entryVersions: new Map(baseline.entryVersions).set(record.id, savedVersion),
+            };
+            setEntries(current => current === baseline.entries ? savedEntries : withRecord(current));
+          });
+          remoteRefreshPendingRef.current = true;
+          return true;
+        });
+        cloudQueue.current = saving.then(() => undefined, () => undefined);
+        if (!await saving) return false;
         if(privateTransfers.some(entry=>entry.id===record.id))privateStore.remove(record.id);
       }else privateStore.save(record);
       setTransferEditor(null);setNotice(ui("บันทึกรายการโอนแล้ว", "Transfer saved"),"success");return true;
-    }catch{setNotice(ui("บันทึกข้อมูลส่วนตัวไม่สำเร็จ พื้นที่อุปกรณ์อาจเต็ม", "Could not store the private record. Device storage may be full."),"error");return false;}
+    } catch (error) {
+      const duplicate = error instanceof Error && error.message === "HOUSEHOLD_DUPLICATE_TRANSFER";
+      const message = duplicate
+        ? ui("มีสลิปหรือเลขอ้างอิงนี้ในบ้านแล้ว", "This slip or reference is already shared")
+        : record.transfer.visibility === "household"
+          ? ui("บันทึกรายการโอนในบ้านไม่สำเร็จ กรุณาลองอีกครั้ง", "Could not save the shared transfer. Please try again.")
+          : ui("บันทึกข้อมูลส่วนตัวไม่สำเร็จ พื้นที่อุปกรณ์อาจเต็ม", "Could not store the private record. Device storage may be full.");
+      setNotice(message, "error");
+      return false;
+    }
   };
   const openCurrentForm = () => {
     if(tab==="notes"){setNoteEditor({scope:transferScope});return;}
@@ -1371,7 +1462,7 @@ export default function Home() {
 
     <section className="main-column" id="home">
       <header className="topbar">{tab !== "home" && <button type="button" className="menu-back-button" onClick={() => openTab("home")} aria-label={ui("กลับหน้าหลัก", "Back to home")}><Icon name="back" size={20}/></button>}<div className="breadcrumb"><button type="button" className="breadcrumb-house" onClick={() => cloudEnabled && setTab("settings")}>{households.find((house) => house.id === householdId)?.name ?? ui("บ้านของเรา", "Our home")}</button><Icon name="chevron" size={15}/><strong>{(navItems.find((item) => item.id === tab)?.label ?? (tab === "transfers" ? ui(transferCategory,"Transfers") : tab === "vehicles" ? categoryLabel(assetCategories.vehicle, language) : tab === "houses" ? categoryLabel(assetCategories.house, language) : tab === "preparations" ? ui(preparationCategory, "Things to prepare") : tab === "calendar" ? ui("บันทึกแจ้งเตือน", "Calendar") : tab === "places" ? categoryLabel(placesCategory, language) : copy.history))}</strong></div><div className="top-actions"><span className={`sync-status ${cloudError ? "sync-error" : cloudSaving ? "sync-saving" : ""}`} role="status" title={cloudEnabled ? cloudError ? ui("ซิงก์มีปัญหา", "Sync issue") : cloudSaving ? ui("กำลังบันทึก", "Saving") : ui("บันทึกแล้ว", "Saved") : copy.synced} aria-label={cloudEnabled ? cloudError ? ui("ซิงก์มีปัญหา", "Sync issue") : cloudSaving ? ui("กำลังบันทึก", "Saving") : ui("บันทึกแล้ว", "Saved") : copy.synced}><i/></span><button type="button" className="language-toggle" onClick={() => setLanguage((current) => current === "th" ? "en" : "th")} aria-label={language === "th" ? "เปลี่ยนภาษาเป็นอังกฤษ" : "Switch language to Thai"} title={language === "th" ? "English" : "ไทย"}>{language.toUpperCase()}</button><button className="icon-button notification-button" aria-label={ui(`การแจ้งเตือนที่ยังไม่อ่าน ${unreadAlertCount} รายการ`, `${unreadAlertCount} unread notifications`)} aria-expanded={showAlerts} onClick={() => setShowAlerts((value) => !value)}><Icon name="bell"/>{unreadAlertCount > 0 && <span className="notification-count">{unreadAlertCount > 99 ? "99+" : unreadAlertCount}</span>}</button><button className="avatar top-avatar" aria-label={ui("จัดการบัญชีและบ้าน", "Account and household")} onClick={() => setTab("settings")}>{profilePhotoUrl ? <img src={profilePhotoUrl} alt=""/> : "ค"}</button></div></header>
-      {cloudError && <div className="cloud-sync-error"><ErrorFeedback message={cloudError}/><button type="button" onClick={() => setSyncRevision((value) => value + 1)}>{ui("ลองอีกครั้ง", "Retry")}</button></div>}
+      {cloudError && <div className="cloud-sync-error"><ErrorFeedback message={cloudError}/><button type="button" onClick={() => { if (hasLocalChanges()) void persistCurrentHousehold().catch(() => undefined); else void refreshCurrentHousehold(); }}>{ui("ลองอีกครั้ง", "Retry")}</button></div>}
       {pendingLocalImport && <div className="cloud-import-banner"><span>{ui(`พบบันทึกเดิม ${pendingLocalImport.entries.length} รายการในเครื่องนี้`, `Found ${pendingLocalImport.entries.length} local records on this device`)}</span><button type="button" onClick={() => { setEntries(pendingLocalImport.entries); setExtraCategories(pendingLocalImport.categories); setPendingLocalImport(null); setNotice(ui("กำลังนำข้อมูลเดิมเข้าบัญชี", "Importing local records"), "info"); }}>{ui("นำเข้าบัญชี", "Import")}</button><button type="button" onClick={() => setPendingLocalImport(null)}>{ui("ภายหลัง", "Later")}</button></div>}
       {showAlerts && <ConfirmationPopup anchorSelector=".notification-button" labelledBy="notification-popup-title" onCancel={() => setShowAlerts(false)}><section className="alerts-popover" aria-label={ui("รายการแจ้งเตือน", "Notifications")}><div className="alerts-heading"><div><strong id="notification-popup-title">{ui("การแจ้งเตือน", "Notifications")}</strong><small>{ui(`${unreadAlertCount} รายการที่ยังไม่อ่าน`, `${unreadAlertCount} unread`)}</small></div><button type="button" aria-label={ui("ปิดการแจ้งเตือน", "Close notifications")} onClick={() => setShowAlerts(false)}><Icon name="close" size={16}/></button></div>{memberMessages.items.length > 0 && <ul>{memberMessages.items.map(notice => <li key={notice.id} className={notice.read_at ? "is-read" : "is-unread"}><span className="alert-dot"/><div><strong>{notice.title}</strong><small>{notice.body}</small></div><button type="button" onClick={() => void openMemberNotice(notice)}>{notice.kind === "update" ? ui("อัปเดต", "Update") : ui("อ่าน", "Read")}</button></li>)}</ul>}{inAppAlerts.length ? <><ul>{inAppAlerts.map((alert) => <li key={alert.key} className={readAlertKeys.has(alert.key) ? "is-read" : "is-unread"}><span className="alert-dot"/><div><strong>{alert.title}</strong><small>{alert.body}</small><small>{new Date(alert.occurredAt).toLocaleString(language === "en" ? "en-GB" : "th-TH", { dateStyle: "medium", timeStyle: "short" })}</small></div><button type="button" disabled={notificationInbox.busy || !notificationInbox.loaded} onClick={() => { void markAlertsRead([alert.key]); setShowAlerts(false); openDetail(alert.entryId, alert.occurrenceDate); }}>{ui("ดู", "View")}</button></li>)}</ul></> : <p className="alerts-empty">{memberMessages.items.length ? "" : ui("ยังไม่มีการแจ้งเตือน", "No notifications yet")}</p>}<div className="notification-action-row"><button className="alerts-mark-all" type="button" disabled={!unreadAlertCount || notificationInbox.busy || !notificationInbox.loaded} title={ui("ทำเครื่องหมายว่าอ่านทั้งหมด", "Mark all as read")} onClick={() => void markAlertsRead(inAppAlerts.map((alert) => alert.key))}><Icon name="check" size={17}/>{ui("อ่านทั้งหมด", "Mark all read")}</button><ClearReadNotificationsButton compact language={language} disabled={!notificationInbox.loaded || !(notificationInbox.readCount + memberMessages.readCount)} busy={notificationInbox.busy} onClear={() => void clearAllRead()}/>{notificationPermission !== "denied" && !pushReady && <button className="enable-notifications" type="button" disabled={phoneNotifications.busy} onClick={() => void enablePush()}>{ui("เปิดแจ้งเตือนบนโทรศัพท์", "Enable phone notifications")}</button>}</div>{pushReady && <p className="notification-help">{ui("เปิดเว็บพุชแล้ว", "Web Push enabled")}</p>}{notificationPermission === "denied" && <p className="notification-help">{ui("การแจ้งเตือนถูกปิดไว้ เปิดสิทธิ์ได้ในการตั้งค่าเว็บไซต์", "Notifications are blocked in site settings")}</p>}{notificationPermission === "unsupported" && <p className="notification-help">{ui("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน", "This browser does not support notifications")}</p>}</section></ConfirmationPopup>}
 
@@ -1381,14 +1472,14 @@ export default function Home() {
           <MemberNoticeBanner language={language} items={memberMessages.items} onRead={notice => void openMemberNotice(notice)}/>
         </div>
         {tab === "notes" ? <NotesPage key={transferScope} entries={entries.filter(entry=>entry.category===notesCategory) as NoteRecord[]} language={language} onAdd={openCurrentForm} onOpen={openDetail} onEdit={entry=>setNoteEditor({scope:transferScope,entry})} onRemove={removeEntry}/> : tab === "items" && isFinanceCategory(category) ? <FinancePage key={householdId+signedInUserId} entries={effectiveEntries.filter(isFinanceRecord)} language={language} onAdd={openCurrentForm} onOpen={openDetail} onEdit={editEntry} onRemove={removeEntry}/> : tab === "transfers" ? <TransferPage key={householdId+signedInUserId} entries={[...entries,...privateTransfers]} language={language} onAdd={openCurrentForm} onOpen={openDetail} onEdit={entry=>setTransferEditor({scope:transferScope,entry,householdId})} onRemove={removeEntry}/> : tab === "vehicles" || tab === "houses" ? <AssetsPage key={householdId + tab} type={tab === "vehicles" ? "vehicle" : "house"} entries={entries} language={language} onAdd={openCurrentForm} onOpen={openDetail} onEdit={entry => openAssetEditor(entry.asset?.type ?? "house", entry)} onRemove={removeEntry}/>
-        : tab === "preparations" ? <PreparationsPage key={householdId} entries={entries} language={language} today={todayValue} onSave={(updated) => { setEntries((current) => current.some((entry) => entry.id === updated.id) ? current.map((entry) => entry.id === updated.id ? updated : entry) : [updated, ...current]); setNotice(ui("บันทึกสิ่งที่ต้องเตรียมแล้ว", "Checklist saved"), "success"); }} onRemoveList={(removed) => { setEntries((current) => { const ids = preparationRemovalIds(current, removed.id); return current.filter((entry) => !ids.has(entry.id)); }); setNotice(ui("ลบชุดรายการแล้ว", "Checklist deleted"), "success"); }} onRemove={(removed) => { setEntries((current) => current.filter((entry) => entry.id !== removed.id)); setNotice(ui("ลบรายการแล้ว", "Item deleted"), "success"); }}/> : tab === "travel" ? <TravelPage key={householdId} entries={entries} language={language} today={todayValue} selection={travelTarget} onSelect={setTravelTarget}
+        : tab === "preparations" ? <PreparationsPage onEditorChange={onChildEditorChange} key={householdId} entries={entries} language={language} today={todayValue} onSave={(updated) => { setEntries((current) => current.some((entry) => entry.id === updated.id) ? current.map((entry) => entry.id === updated.id ? updated : entry) : [updated, ...current]); setNotice(ui("บันทึกสิ่งที่ต้องเตรียมแล้ว", "Checklist saved"), "success"); }} onRemoveList={(removed) => { setEntries((current) => { const ids = preparationRemovalIds(current, removed.id); return current.filter((entry) => !ids.has(entry.id)); }); setNotice(ui("ลบชุดรายการแล้ว", "Checklist deleted"), "success"); }} onRemove={(removed) => { setEntries((current) => current.filter((entry) => entry.id !== removed.id)); setNotice(ui("ลบรายการแล้ว", "Item deleted"), "success"); }}/> : tab === "travel" ? <TravelPage onEditorChange={onChildEditorChange} key={householdId} entries={entries} language={language} today={todayValue} selection={travelTarget} onSelect={setTravelTarget}
           onSave={saveTravelRecord} onRemove={removeTravelRecord} onCalendar={openTravelCalendar}/>
         : tab === "places" ? <PlacesPage key={householdId} entries={entries} language={language} onAdd={openPlaceEditor} onOpen={openDetail} onStar={togglePlaceStar}/>
         : tab === "vault" ? <PasswordVault key={loadedUser.current || "local"} scope={loadedUser.current || "local"} language={language}/>
         : tab === "settings" ? <SettingsPage houses={households} activeId={householdId} defaultHouseholdId={defaultHouseholdId} inviteCode={inviteCode} busy={householdBusy} error={householdError} language={language} userId={loadedUser.current} userEmail={userEmail} isAdmin={appAdmin} profilePhotoUrl={profilePhotoUrl} userDisplayName={userDisplayName} onDisplayNameChange={async (name) => { if (!cloud) return false; const { error } = await cloud.auth.updateUser({ data: { full_name: name } }); if (error) return false; setUserDisplayName(name); return true; }} displaySettings={displaySettings} phoneNotifications={<NotificationSettings language={language} permission={notificationPermission} hint={phoneNotifications.hint} enabled={pushReady} busy={phoneNotifications.busy} onEnable={() => void enablePush()} clearDisabled={!notificationInbox.loaded || !(notificationInbox.readCount + memberMessages.readCount)} clearBusy={notificationInbox.busy} onClearRead={() => void clearAllRead()}/>} medicineSettings={medicineSettings} onMedicineSettingsChange={changeMedicineSettings} notificationPreferences={notificationPreferences} onNotificationPreferenceChange={(name, enabled) => void changeNotificationPreference(name, enabled)} onPhotoChanged={setProfilePhotoUrl} onMediaPickerStart={() => { mediaPickerOpen.current = true; }} onMediaPickerEnd={() => { mediaPickerOpen.current = false; }} onOpenContact={() => { setContactThread(""); setContactOpen(true); }} onOpenAdmin={() => setShowAdmin(true)} onOpenHistory={() => { setCategory("ทั้งหมด"); setTab("history"); }} onSwitch={(id) => void switchHousehold(id)} onMakeDefault={(id) => void makeDefaultHousehold(id)} onRename={(id, name) => renameCurrentHousehold(id, name)} onInvite={() => void createInvite()} onJoin={(code) => void joinWithCode(code)} onSignOut={() => void signOut()}/> : <>
         {(tab === "home" || tab === "calendar") && <section className="welcome-row">{tab === "home" ? <div className="welcome-inline"><div className="eyebrow"><span className="greeting-time-icon" aria-hidden="true"><Icon name={greetingIcon} size={17}/></span>{headerDate}</div><h1>{ui("สวัสดี", "Hello")} {userDisplayName || ui("คุณ", "you")}</h1></div> : <div><div className="eyebrow">{headerDate}</div><h1>{ui("บันทึกแจ้งเตือน", "Calendar")}</h1></div>}<button className="primary-button desktop-add" onClick={openCurrentForm}><Icon name="plus" size={20}/>{copy.add}</button></section>}
 
-        {tab === "calendar" ? <CalendarPage key={calendarFocusDate ?? "calendar"} focusDate={calendarFocusDate} entries={entries} language={language} householdId={householdId} editTarget={calendarEditTarget} openRequest={calendarAddRequest} onEditDone={() => setCalendarEditId(null)} onSave={(entry) => { setEntries((previous) => [entry, ...previous]); setNotice(ui("บันทึกการแจ้งเตือนแล้ว", "Reminder saved"), "success"); }} onUpdate={(updated) => { setEntries((previous) => previous.map((entry) => entry.id === updated.id ? updated : entry)); setNotice(ui("บันทึกการแก้ไขแล้ว", "Changes saved"), "success"); }} onDelete={removeCalendarOccurrence} onDeletePast={() => setDeletePastAppointmentsOpen(true)} onOpenEntry={openDetail}/> : tab === "home" ? <>
+        {tab === "calendar" ? <CalendarPage onEditorChange={onChildEditorChange} key={calendarFocusDate ?? "calendar"} focusDate={calendarFocusDate} entries={entries} language={language} householdId={householdId} editTarget={calendarEditTarget} openRequest={calendarAddRequest} onEditDone={() => setCalendarEditId(null)} onSave={(entry) => { setEntries((previous) => [entry, ...previous]); setNotice(ui("บันทึกการแจ้งเตือนแล้ว", "Reminder saved"), "success"); }} onUpdate={(updated) => { setEntries((previous) => previous.map((entry) => entry.id === updated.id ? updated : entry)); setNotice(ui("บันทึกการแก้ไขแล้ว", "Changes saved"), "success"); }} onDelete={removeCalendarOccurrence} onDeletePast={() => setDeletePastAppointmentsOpen(true)} onOpenEntry={openDetail}/> : tab === "home" ? <>
           <div className="home-priorities"><HomePriorityPanel tone="shopping" icon="cart" title={ui("รายการที่ต้องซื้อ", "Shopping list")} count={shoppingDue.length} moreLabel={ui("ดูรายการ", "View list")} onMore={() => openCategory("รายการที่ต้องซื้อ")}/><HomePriorityPanel tone="stock" icon="package" title={ui("กำลังจะหมด", "Running low")} count={stockAlerts.length} moreLabel={ui("ดูรายการ", "View list")} onMore={() => { openTab("items"); setEndingSoon(true); }}/></div>
           <section className="section-block category-block"><div className="section-heading"><div><h2>{copy.categories}</h2></div><button className="text-button" onClick={() => openCategory("ทั้งหมด")}>{copy.viewAll}<Icon name="arrow" size={15}/></button></div>
             <div className="category-cards">
@@ -1547,7 +1638,8 @@ export default function Home() {
   </main></DropdownOptionsProvider></RecordPeopleProvider>;
 }
 
-function CalendarPage({ entries, language, householdId, focusDate, editTarget, openRequest, onEditDone, onSave, onUpdate, onDelete, onDeletePast, onOpenEntry }: {
+function CalendarPage({ entries, language, householdId, focusDate, editTarget, openRequest, onEditDone, onSave, onUpdate, onDelete, onDeletePast, onOpenEntry, onEditorChange }: {
+  onEditorChange: (open: boolean) => void;
   entries: Entry[]; language: Language; householdId: string; focusDate: string | null; editTarget?: Entry; openRequest: number; onEditDone: () => void;
   onSave: (entry: Entry) => void; onUpdate: (entry: Entry) => void;
   onDelete: (entry: Entry, occurrenceDate: string) => void; onDeletePast: () => void; onOpenEntry: (id: string, occurrenceDate?: string) => void;
@@ -1556,6 +1648,10 @@ function CalendarPage({ entries, language, householdId, focusDate, editTarget, o
   const [month, setMonth] = useState(() => new Date(`${(focusDate ?? today()).slice(0, 7)}-01T00:00:00`));
   const [selected, setSelected] = useState(() => focusDate ?? today());
   const [showForm, setShowForm] = useState(false);
+  useLayoutEffect(() => {
+    onEditorChange(showForm);
+    return () => onEditorChange(false);
+  }, [showForm, onEditorChange]);
   const [name, setName] = useState("");
   const [type, setType] = useState<"appointment" | "contract">("appointment");
   const [start, setStart] = useState(today());

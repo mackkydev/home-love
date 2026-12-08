@@ -2,7 +2,8 @@ const buildVersion = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEP
 
 export function GET() {
   const script = `
-const CACHE_NAME = ${JSON.stringify(`our-home-shell-${buildVersion}`)};
+const CACHE_PREFIX = "our-home-shell-";
+const CACHE_NAME = ${JSON.stringify(`our-home-shell-${buildVersion}-v2`)};
 const APP_SHELL = ["/", "/manifest.webmanifest", "/launch-icon-192.png?v=20261204", "/launch-icon-512.png?v=20261204", "/startup-bg.jpg?v=20261204-clean"];
 const IS_LOCAL_DEV = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
@@ -12,7 +13,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(Promise.all([
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => IS_LOCAL_DEV || key !== CACHE_NAME).map((key) => caches.delete(key)))),
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && (IS_LOCAL_DEV || key !== CACHE_NAME)).map((key) => caches.delete(key)))),
     self.clients.claim(),
   ]));
 });
@@ -27,15 +28,21 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then((response) => {
-      const copy = response.clone();
-      void caches.open(CACHE_NAME).then((cache) => cache.put("/", copy));
+    if (url.pathname !== "/") return;
+    event.respondWith((async () => {
+      let response;
+      try { response = await fetch(request, { cache: "no-cache" }); }
+      catch { return (await (await caches.open(CACHE_NAME)).match("/")) ?? Response.error(); }
+      if (response.ok && !response.redirected && !url.search) {
+        const cache = await caches.open(CACHE_NAME).catch(() => null);
+        await cache?.put("/", response.clone()).catch(() => undefined);
+      }
       return response;
-    }).catch(() => caches.match("/")));
+    })());
     return;
   }
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/fonts/")) {
-    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+    event.respondWith(caches.open(CACHE_NAME).then((cache) => cache.match(request)).then((cached) => cached || fetch(request).then((response) => {
       if (response.ok) { const copy = response.clone(); void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)); }
       return response;
     })));
