@@ -14,13 +14,14 @@ function component(name) {
 }
 const Permission=component('PushPermissionBanner'), Notice=component('MemberNoticeBanner');
 const render=(Component,props)=>renderToStaticMarkup(React.createElement(Component,props));
-test('permission prompt remains available until both permission and device registration succeed',()=>{
+test('permission prompt is hidden once OS consent is granted, even during registration',()=>{
  const props={language:'en',enabled:false,permission:'granted',hint:'',busy:false,onEnable:()=>{}};
- assert.match(render(Permission,props),/Allow notifications/);
+ assert.equal(render(Permission,props),'');
+ assert.match(render(Permission,{...props,permission:'default'}),/Allow notifications/);
  assert.equal(render(Permission,{...props,enabled:true}),'');
  const denied=render(Permission,{...props,permission:'denied'});
  assert.match(denied,/site settings/); assert.match(denied,/Check permission/); assert.doesNotMatch(denied,/Dismiss|Close/);
- const ios=render(Permission,{...props,hint:'ios-install'}); assert.match(ios,/Add to Home Screen/);
+ const ios=render(Permission,{...props,permission:'unsupported',hint:'ios-install'}); assert.match(ios,/Add to Home Screen/);
 });
 test('unread announcements stay present without dismiss control and update acceptance has an explicit action',()=>{
  const items=[{id:'notice',title:'New version',body:'Please update',kind:'update',read_at:null}];

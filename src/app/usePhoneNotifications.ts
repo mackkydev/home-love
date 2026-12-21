@@ -32,6 +32,7 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
   const [permission, setPermission] = useState<PhonePermission>("default");
   const [hint, setHint] = useState<PhoneHint>("");
   const [pushReady, setPushReady] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const generation = useRef({ value: 0 });
@@ -39,20 +40,32 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
   useEffect(() => {
     if (!ready) return;
     let active = true;
+    setChecked(false);
+    setPushReady(false);
     const sequence = generation.current;
     const refresh = async () => {
+      if (pending.current) return;
       const request = ++sequence.value;
       const nextHint = capability();
       const nextPermission = "Notification" in window ? Notification.permission : "unsupported";
       setHint(nextHint); setPermission(nextPermission);
-      if (nextHint || nextPermission !== "granted" || !userId || !cloud) { setPushReady(false); return; }
+      if (nextHint || nextPermission !== "granted" || !userId || !cloud) { setPushReady(false); setChecked(true); return; }
       try {
-        const registration = await navigator.serviceWorker.getRegistration();
-        const subscription = await registration?.pushManager.getSubscription();
+        const registration = await workerReady();
+        const subscription = await registration.pushManager.getSubscription();
         if (!subscription) { if (active && request === sequence.value) setPushReady(false); return; }
         const { data, error } = await cloud.from("push_subscriptions").select("endpoint").eq("endpoint", subscription.endpoint).eq("user_id", userId).maybeSingle();
-        if (active && request === sequence.value) setPushReady(!error && Boolean(data));
-      } catch { if (active && request === sequence.value) setPushReady(false); }
+        if (!active || request !== sequence.value) return;
+        if (error) return; // A network/database failure is not a revoked permission.
+        if (data) { setPushReady(true); return; }
+        const keys = subscription.toJSON().keys;
+        if (!keys?.p256dh || !keys.auth) return;
+        const { data: auth, error: authError } = await cloud.auth.getUser();
+        if (authError || auth.user?.id !== userId || !active || request !== sequence.value) return;
+        const { error: saveError } = await cloud.from("push_subscriptions").upsert({ endpoint: subscription.endpoint, user_id: userId, p256dh: keys.p256dh, auth_key: keys.auth }, { onConflict: "endpoint" });
+        if (active && request === sequence.value && !saveError) setPushReady(true);
+      } catch { /* Keep the last verified state during temporary connection errors. */ }
+      finally { if (active && request === sequence.value) setChecked(true); }
     };
     const visible = () => { if (document.visibilityState === "visible" && !pending.current) void refresh(); };
     void refresh();
@@ -75,7 +88,7 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
     pending.current = true; const request = ++generation.current.value; setBusy(true);
     try {
       // Keep the permission request directly in the tap handler for iOS.
-      const allowed = await Notification.requestPermission();
+      const allowed = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
       setPermission(allowed);
       if (allowed !== "granted") { fail(en ? "Permission was not granted. Tap again when ready." : "ยังไม่ได้รับอนุญาตแจ้งเตือน สามารถกดตั้งค่าอีกครั้งเมื่อพร้อม"); return; }
       const registration = await workerReady();
@@ -92,9 +105,9 @@ export function usePhoneNotifications(userId: string, ready: boolean, en: boolea
       const text = en ? "Phone notifications enabled" : "เปิดแจ้งเตือนบนมือถือและบันทึกอุปกรณ์แล้ว";
       notify(text, "success");
     } catch { if (request === generation.current.value) { setPushReady(false); fail(en ? "Could not save this device. Check your connection and try again." : "บันทึกอุปกรณ์แจ้งเตือนไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่"); } }
-    finally { pending.current = false; setBusy(false); }
+    finally { pending.current = false; setBusy(false); setChecked(true); }
   };
   const clearDeviceState = () => { ++generation.current.value; setPushReady(false); };
-  return { permission, hint, pushReady, busy, enablePush, clearDeviceState };
+  return { permission, hint, pushReady, checked, busy, enablePush, clearDeviceState };
 }
 

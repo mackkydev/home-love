@@ -7,7 +7,7 @@ export default function PushPermissionBanner({ language, enabled, permission, hi
   language: "th" | "en"; enabled: boolean; permission: PhonePermission; hint: PhoneHint; busy: boolean; onEnable: () => void;
 }) {
   const en = language === "en";
-  if (enabled) return null;
+  if (enabled || permission === "granted") return null;
   return <aside className="push-permission-banner" role="status" aria-live="polite">
     <Icon name="bell" size={19}/><div><strong>{en ? "Enable phone notifications" : "เปิดรับการแจ้งเตือนบนโทรศัพท์"}</strong>
       <p>{hint === "ios-install" ? (en ? "In Safari, share → Add to Home Screen, then open the app icon to allow notifications." : "เปิดผ่าน Safari กดแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิดไอคอนแอปเพื่ออนุญาตแจ้งเตือน")
