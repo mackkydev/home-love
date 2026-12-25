@@ -1,0 +1,131 @@
+/* Preserve the existing responsive typography and user-selected accent. */
+html:root {
+  --canvas: #f2f5fa;
+  --ink: #182131;
+  --muted: #606c7d;
+  --line: #e7ecf2;
+  --card-shadow: 0 2px 5px #1834520a, 0 5px 16px #18345205;
+  --mint: #087949;
+}
+html:root[data-theme="dark"], body[data-theme="dark"] {
+  --canvas: #101621;
+  --surface: #1c2533;
+  --ink: #edf3fa;
+  --muted: #b1bed0;
+  --line: #303c4d;
+  --mint: #77e4b4;
+  --card-shadow: 0 3px 12px #0002;
+}
+html body, html body .reference-ui :is(.main-column,.content-area,.topbar),
+html body .cloud-auth-page { background: var(--canvas); }
+html body .reference-ui .topbar { border: 0; box-shadow: none; color: var(--ink); }
+html body .reference-ui .topbar :is(.breadcrumb-house,.language-toggle,.icon-button),
+html body .house-switch {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--card-shadow);
+  border: 0;
+  border-radius: 999px;
+}
+html body .reference-ui .breadcrumb-house { padding: 6px 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body .reference-ui .breadcrumb strong, html body .reference-ui .welcome-inline h1 { color: var(--ink); }
+html body .reference-ui .welcome-inline .eyebrow { order: 1; color: var(--muted); }
+html body .reference-ui .category-cards {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+}
+html body .reference-ui .category-card:nth-child(n),
+html body .reference-ui :is(.home-priority-panel,.record-card,.settings-card,.list-category-title),
+html body :is(.cloud-auth-card,.confirm-modal,.category-select-menu,.app-toast,.modal-card) {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--card-shadow);
+  color: var(--ink);
+}
+html body .reference-ui .category-card:nth-child(n) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  height: auto;
+  max-height: none;
+  min-height: 76px;
+  padding: 12px;
+  gap: 12px;
+  text-align: start;
+}
+html body .reference-ui .category-info { flex: 1; text-align: start; }
+html body .reference-ui .category-info strong {
+  display: block;
+  color: var(--ink);
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: none;
+}
+html body .reference-ui .category-card { --tile: var(--mint); }
+html body .reference-ui .category-card:nth-child(6n+2) { --tile: #297bd8; }
+html body .reference-ui .category-card:nth-child(6n+3) { --tile: #e34c61; }
+html body .reference-ui .category-card:nth-child(6n+4) { --tile: #db7217; }
+html body .reference-ui .category-card:nth-child(6n+5) { --tile: #8d58d3; }
+html body .reference-ui .category-card:nth-child(6n) { --tile: #09949e; }
+html body .reference-ui .category-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--tile);
+  background: color-mix(in srgb,var(--tile) 14%,var(--surface));
+}
+html body .reference-ui .category-icon svg { width: 24px; height: 24px; }
+html body .reference-ui .home-priority-icon, html body .brand-mark { border-radius: 50%; }
+html body .reference-ui .home-priority-panel.stock.has-low-stock {
+  background: color-mix(in srgb,#f34a69 12%,var(--surface));
+  border-color: transparent;
+}
+html body :is(.primary-button,.secondary-button,.nav-link,.home-priority-more,.category-select-option) { border-radius: 999px; }
+html body .reference-ui :is(.mobile-nav button.selected,.nav-link.active,.desktop-add,.add-category-card .category-icon) {
+  background: color-mix(in srgb,var(--mint) 13%,var(--surface));
+  color: var(--mint);
+  box-shadow: none;
+}
+html body .reference-ui .mobile-add-disc { background: var(--mint); color: var(--surface); }
+@media(max-width: 1000px) {
+  html body .reference-ui .category-cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+}
+@media(max-width: 760px) {
+  html body .reference-ui .category-card:nth-child(n) { min-height: 68px; gap: 9px; padding: 10px 8px; border-radius: 15px; }
+  html body .reference-ui .category-icon { width: 36px; height: 36px; }
+  html body .reference-ui .mobile-nav {
+    width: auto;
+    margin: 6px 9px max(8px,env(safe-area-inset-bottom));
+    padding: 7px;
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    box-shadow: 0 3px 18px #10254114;
+    background: var(--surface);
+  }
+  html body .reference-ui .mobile-nav::before { display: none; }
+  html body .reference-ui .mobile-nav button { border-radius: 20px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  html body .reference-ui .category-card { transition: transform .16s ease, border-color .16s ease; }
+  html body .reference-ui .category-card:active { transform: scale(.97); }
+  html body .reference-ui .category-card:hover { border-color: var(--tile); }
+}
+html body .reference-ui .category-info { min-height: 0; }
+html body .reference-ui .category-info .category-count {
+  position: static;
+  display: block;
+  height: auto;
+  margin-top: 3px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+html body .reference-ui .mobile-nav > .mobile-add > .mobile-add-disc {
+  background: var(--mint);
+  color: var(--surface);
+}
