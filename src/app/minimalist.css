@@ -16,9 +16,14 @@ html:root[data-theme="dark"], body[data-theme="dark"] {
   --mint: #77e4b4;
   --card-shadow: 0 3px 12px #0002;
 }
-html body, html body .reference-ui :is(.main-column,.content-area,.topbar),
+/* On mobile, globals.css paints the header and scroll area as one gradient. */
+@media (width > 760px) {
+  html body, html body .reference-ui :is(.main-column,.content-area,.topbar) { background: var(--canvas); }
+  html body .reference-ui .topbar { border: 0; box-shadow: none; color: var(--ink); }
+  html body .reference-ui .breadcrumb strong, html body .reference-ui .welcome-inline h1 { color: var(--ink); }
+  html body .reference-ui .welcome-inline .eyebrow { color: var(--muted); }
+}
 html body .cloud-auth-page { background: var(--canvas); }
-html body .reference-ui .topbar { border: 0; box-shadow: none; color: var(--ink); }
 html body .reference-ui .topbar :is(.breadcrumb-house,.language-toggle,.icon-button),
 html body .house-switch {
   background: var(--surface);
@@ -28,8 +33,7 @@ html body .house-switch {
   border-radius: 999px;
 }
 html body .reference-ui .breadcrumb-house { padding: 6px 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html body .reference-ui .breadcrumb strong, html body .reference-ui .welcome-inline h1 { color: var(--ink); }
-html body .reference-ui .welcome-inline .eyebrow { order: 1; color: var(--muted); }
+html body .reference-ui .welcome-inline .eyebrow { order: 1; }
 html body .reference-ui .category-cards {
   grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 12px;
